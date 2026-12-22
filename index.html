@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Rap Studio</title>
+  <meta name="description" content="Carnet d'écriture rap, flow, rimes, dossiers EP et mémo vocal hors-ligne." />
+  <meta name="theme-color" content="#0E0F12" />
+
+  <!-- Balises PWA iOS / Safari -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Rap Studio" />
+  <meta name="format-detection" content="telephone=no" />
+
+  <!-- Icônes & Manifeste (chemins plats à la racine pour upload iPhone simple) -->
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0E0F12;
+      --card: #17191E;
+      --line: rgba(255, 255, 255, 0.1);
+      --text: #F4F7FB;
+      --muted: #94A3B8;
+      --accent: #38BDF8;
+      --danger: #F87171;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #root {
+      min-height: 100dvh;
+    }
+    .boot-wrap {
+      box-sizing: border-box;
+      min-height: 100dvh;
+      padding: calc(env(safe-area-inset-top) + 28px) 20px calc(env(safe-area-inset-bottom) + 28px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .boot-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .boot-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .boot-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      display: block;
+      flex-shrink: 0;
+    }
+    .boot-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .boot-sub {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .boot-text {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #CBD5E1;
+      margin: 12px 0;
+    }
+    .boot-note {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.48;
+      color: #E0F2FE;
+      margin: 14px 0;
+    }
+    .boot-err {
+      background: rgba(248, 113, 113, 0.1);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #FECACA;
+      margin: 14px 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .boot-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .boot-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #232730;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 13px 16px;
+      cursor: pointer;
+      text-align: center;
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .boot-btn-primary {
+      background: var(--accent);
+      color: #061420;
+      border-color: transparent;
+    }
+    .boot-btn:active {
+      opacity: 0.85;
+    }
+    .boot-spinner {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 2.5px solid rgba(56, 189, 248, 0.22);
+      border-top-color: var(--accent);
+      animation: spin 0.75s linear infinite;
+      margin: 18px auto 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .pwa-update-toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(env(safe-area-inset-bottom) + 14px);
+      transform: translateX(-50%);
+      z-index: 99999;
+      background: #17191E;
+      color: #F4F7FB;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 999px;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      max-width: calc(100vw - 24px);
+    }
+    .pwa-update-toast button {
+      border: none;
+      border-radius: 999px;
+      background: #38BDF8;
+      color: #061420;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div class="boot-wrap">
+      <div class="boot-card">
+        <div class="boot-head">
+          <img class="boot-icon" src="./apple-touch-icon.png" alt="Rap Studio" />
+          <div>
+            <h1 class="boot-title">Rap Studio</h1>
+            <p class="boot-sub">Préparation hors-ligne…</p>
+          </div>
+        </div>
+        <div class="boot-spinner" aria-label="Chargement"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Runtime React 18 + Babel (mis en cache automatiquement par sw.js dès le 1er lancement en ligne) -->
+  <script crossorigin="anonymous" src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script>
+  (function () {
+    'use strict';
+
+    var BOOT_DB_NAME = 'rap-studio-pwa-boot';
+    var BOOT_STORE = 'appSource';
+    var BOOT_KEY = 'jsx-v4';
+    var rootEl = document.getElementById('root');
+
+    // -------- IndexedDB helpers for optional manual JSX fallback --------
+    function openBootDb() {
+      return new Promise(function (resolve, reject) {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB indisponible'));
+        var req = indexedDB.open(BOOT_DB_NAME, 1);
+        req.onupgradeneeded = function () {
+          if (!req.result.objectStoreNames.contains(BOOT_STORE)) {
+            req.result.createObjectStore(BOOT_STORE);
+          }
+        };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error || new Error('Erreur IndexedDB')); };
+      });
+    }
+
+    function saveStoredJsx(text) {
+      return openBootDb().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(BOOT_STORE, 'readwrite');
+          tx.objectStore(BOOT_STORE).put(text, BOOT_KEY);
+          tx.oncomplete = function () { db.close(); resolve(); };
+          tx.onerror = function () { db.close(); reject(tx.error); };
+        });
+      });
+    }
+
+    function loadStoredJsx() {
+      return openBootDb().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(BOOT_STORE, 'readonly');
+          var req = tx.objectStore(BOOT_STORE).get(BOOT_KEY);
+          req.onsuccess = function () { db.close(); resolve(req.result || null); };
+          req.onerror = function () { db.close(); reject(req.error); };
+        });
+      }).catch(function () { return null; });
+    }
+
+    function clearStoredJsx() {
+      return openBootDb().then(function (db) {
+        return new Promise(function (resolve) {
+          var tx = db.transaction(BOOT_STORE, 'readwrite');
+          tx.objectStore(BOOT_STORE).delete(BOOT_KEY);
+          tx.oncomplete = function () { db.close(); resolve(); };
+          tx.onerror = function () { db.close(); resolve(); };
+        });
+      }).catch(function () {});
+    }
+
+    // -------- UI fallback screens (never blank/grey) --------
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function showSetupScreen(opts) {
+      opts = opts || {};
+      var errBlock = opts.error
+        ? '<div class="boot-err">' + esc(opts.error) + '</div>'
+        : '';
+      var noteHtml = opts.offlineRuntime
+        ? '<div class="boot-note">La première ouverture nécessite une connexion Internet (Wi-Fi ou 4G) pour télécharger React et le moteur JSX dans le cache hors-ligne de ton iPhone. Ensuite, l’app marchera en mode avion.</div>'
+        : '<div class="boot-note"><strong>Kit PWA prêt !</strong><br>Ajoute simplement le fichier <code>rap-studio-v4.jsx</code> dans le même dossier que cet <code>index.html</code> — ou charge-le tout de suite ci-dessous depuis <strong>Fichiers</strong> (il sera mémorisé dans l’app).</div>';
+
+      rootEl.innerHTML =
+        '<div class="boot-wrap">' +
+          '<div class="boot-card">' +
+            '<div class="boot-head">' +
+              '<img class="boot-icon" src="./apple-touch-icon.png" alt="Rap Studio" />' +
+              '<div>' +
+                '<h1 class="boot-title">Rap Studio PWA</h1>' +
+                '<p class="boot-sub">' + esc(opts.subtitle || 'Coquille iOS & icônes prêtes') + '</p>' +
+              '</div>' +
+            '</div>' +
+            noteHtml +
+            errBlock +
+            '<div class="boot-actions">' +
+              (opts.offlineRuntime
+                ? '<button class="boot-btn boot-btn-primary" id="btn-retry">Réessayer</button>'
+                : '<label class="boot-btn boot-btn-primary" for="jsx-picker">Charger rap-studio-v4.jsx depuis Fichiers</label>' +
+                  '<input id="jsx-picker" type="file" accept=".jsx,.js,.txt" style="display:none" />' +
+                  '<button class="boot-btn" id="btn-retry">Revérifier le dossier</button>'
+              ) +
+              (opts.hasStored
+                ? '<button class="boot-btn" id="btn-clear">Effacer la copie .jsx mémorisée</button>'
+                : '') +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      var retry = document.getElementById('btn-retry');
+      if (retry) retry.onclick = function () { window.location.reload(); };
+
+      var clearBtn = document.getElementById('btn-clear');
+      if (clearBtn) {
+        clearBtn.onclick = function () {
+          clearStoredJsx().then(function () { window.location.reload(); });
+        };
+      }
+
+      var picker = document.getElementById('jsx-picker');
+      if (picker) {
+        picker.onchange = function (ev) {
+          var file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            var txt = String(reader.result || '');
+            saveStoredJsx(txt).then(function () {
+              mountJsxSource(txt, true);
+            }).catch(function () {
+              mountJsxSource(txt, false);
+            });
+          };
+          reader.onerror = function () {
+            showSetupScreen({ error: 'Impossible de lire ce fichier.' });
+          };
+          reader.readAsText(file);
+        };
+      }
+    }
+
+    // -------- ESM import / export shim for standalone single-file JSX --------
+    function adaptJsxModule(source) {
+      var code = String(source || '').replace(/^\uFEFF/, '');
+      var prelude = [];
+
+      // import React, { useState, ... } from "react";
+      code = code.replace(
+        /^\s*import\s+([A-Za-z_$][\w$]*)\s*,\s*\{([\s\S]*?)\}\s*from\s*['"]react['"]\s*;?/gm,
+        function (_, defName, named) {
+          prelude.push('var ' + defName + ' = window.React;');
+          var cleaned = named.replace(/\bas\b/g, ':').trim();
+          if (cleaned) prelude.push('const { ' + cleaned + ' } = window.React;');
+          return '';
+        }
+      );
+
+      // import { useState, ... } from "react";
+      code = code.replace(
+        /^\s*import\s+\{([\s\S]*?)\}\s*from\s*['"]react['"]\s*;?/gm,
+        function (_, named) {
+          var cleaned = named.replace(/\bas\b/g, ':').trim();
+          if (cleaned) prelude.push('const { ' + cleaned + ' } = window.React;');
+          return '';
+        }
+      );
+
+      // import * as React from "react";  or  import React from "react";
+      code = code.replace(
+        /^\s*import\s+(?:\*\s+as\s+)?([A-Za-z_$][\w$]*)\s+from\s*['"]react['"]\s*;?/gm,
+        function (_, defName) {
+          prelude.push('var ' + defName + ' = window.React;');
+          return '';
+        }
+      );
+
+      // Optional react-dom/client import
+      code = code.replace(
+        /^\s*import\s+\{([\s\S]*?)\}\s*from\s*['"]react-dom\/client['"]\s*;?/gm,
+        function (_, named) {
+          var cleaned = named.replace(/\bas\b/g, ':').trim();
+          if (cleaned) prelude.push('const { ' + cleaned + ' } = window.ReactDOM;');
+          return '';
+        }
+      );
+
+      // Reject any unknown external imports early with a clear message
+      var leftover = code.match(/^\s*import\s+.*?from\s*['"]([^'"]+)['"]/m);
+      if (leftover) {
+        throw new Error('Import externe non géré dans ce fichier : "' + leftover[1] + '". Utilise le fichier rap-studio-v4.jsx sans dépendance externe.');
+      }
+
+      // export default function Name(...)
+      var replacedExport = false;
+      code = code.replace(
+        /^\s*export\s+default\s+function\s+([A-Za-z_$][\w$]*)\s*\(/m,
+        function (_, fnName) {
+          replacedExport = true;
+          return 'window.__RAP_STUDIO_EXPORT__ = function ' + fnName + '(';
+        }
+      );
+
+      if (!replacedExport) {
+        code = code.replace(
+          /^\s*export\s+default\s+function\s*\(/m,
+          function () {
+            replacedExport = true;
+            return 'window.__RAP_STUDIO_EXPORT__ = function(';
+          }
+        );
+      }
+
+      if (!replacedExport) {
+        code = code.replace(
+          /^\s*export\s+default\s+class\s+([A-Za-z_$][\w$]*)/m,
+          function (_, clsName) {
+            replacedExport = true;
+            return 'window.__RAP_STUDIO_EXPORT__ = class ' + clsName;
+          }
+        );
+      }
+
+      if (!replacedExport) {
+        code = code.replace(
+          /^\s*export\s+default\s+/m,
+          function () {
+            replacedExport = true;
+            return 'window.__RAP_STUDIO_EXPORT__ = ';
+          }
+        );
+      }
+
+      // Remove any named export keywords
+      code = code.replace(/^\s*export\s+(?=(?:const|let|var|function|class)\b)/gm, '');
+
+      return 'var React = window.React; var ReactDOM = window.ReactDOM;\n' + prelude.join('\n') + '\n' + code;
+    }
+
+    function mountJsxSource(source, hasStored) {
+      if (!window.React || !window.ReactDOM || !window.Babel) {
+        showSetupScreen({
+          subtitle: 'Premier lancement hors-ligne impossible',
+          offlineRuntime: true,
+          hasStored: !!hasStored
+        });
+        return;
+      }
+      try {
+        window.__RAP_STUDIO_EXPORT__ = null;
+        var prepared = adaptJsxModule(source);
+        var compiled = window.Babel.transform(prepared, {
+          filename: 'rap-studio-v4.jsx',
+          presets: [['react', { runtime: 'classic' }]]
+        }).code;
+
+        var runner = new Function(compiled);
+        runner();
+
+        var App = window.__RAP_STUDIO_EXPORT__ || window.App || window.RapStudio;
+        if (!App) {
+          throw new Error('Aucun composant exporté trouvé (export default attendu dans rap-studio-v4.jsx).');
+        }
+
+        rootEl.innerHTML = '';
+        if (window.ReactDOM.createRoot) {
+          window.ReactDOM.createRoot(rootEl).render(window.React.createElement(App));
+        } else {
+          window.ReactDOM.render(window.React.createElement(App), rootEl);
+        }
+      } catch (err) {
+        console.error('[Rap Studio PWA]', err);
+        showSetupScreen({
+          subtitle: 'Erreur au chargement de rap-studio-v4.jsx',
+          error: (err && err.message) ? err.message : String(err),
+          hasStored: !!hasStored
+        });
+      }
+    }
+
+    // -------- Boot sequence --------
+    function boot() {
+      // 1) Try same-origin ./rap-studio-v4.jsx first
+      fetch('./rap-studio-v4.jsx', { cache: 'no-cache' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('missing');
+          return res.text();
+        })
+        .then(function (txt) {
+          if (!txt || txt.trim().length < 20 || txt.trim().charAt(0) === '<') {
+            throw new Error('invalid');
+          }
+          mountJsxSource(txt, false);
+        })
+        .catch(function () {
+          // 2) Fallback: check if user manually imported rap-studio-v4.jsx into IndexedDB
+          loadStoredJsx().then(function (saved) {
+            if (saved) {
+              mountJsxSource(saved, true);
+            } else {
+              showSetupScreen({
+                subtitle: 'Coquille iOS & 7 icônes prêtes',
+                hasStored: false
+              });
+            }
+          });
+        });
+    }
+
+    // -------- Service Worker registration + clean update toast --------
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', function () {
+        var refreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (refreshing) return;
+          refreshing = true;
+          window.location.reload();
+        });
+
+        navigator.serviceWorker.register('./sw.js').then(function (reg) {
+          function showUpdate(worker) {
+            if (!worker || document.getElementById('pwa-update-toast')) return;
+            var bar = document.createElement('div');
+            bar.id = 'pwa-update-toast';
+            bar.className = 'pwa-update-toast';
+            bar.innerHTML = '<span>Nouvelle version prête</span><button type="button">Mettre à jour</button>';
+            bar.querySelector('button').onclick = function () {
+              worker.postMessage({ type: 'SKIP_WAITING' });
+            };
+            document.body.appendChild(bar);
+          }
+          if (reg.waiting) showUpdate(reg.waiting);
+          reg.addEventListener('updatefound', function () {
+            var nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', function () {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                showUpdate(nw);
+              }
+            });
+          });
+        }).catch(function () {
+          // Silent fallback if SW registration is blocked
+        });
+      });
+    }
+
+    boot();
+  })();
+  </script>
+</body>
+</html>

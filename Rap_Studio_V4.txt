@@ -1,0 +1,2560 @@
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+
+/* ============================================================================
+ * CONSTANTES & DONNÉES COMPACTES (Rap Studio V4 — schemaVersion: 4)
+ * ============================================================================ */
+const SCHEMA_VERSION = 4;
+const STORAGE_KEY = 'rap_studio_v4';
+const LEGACY_KEYS = [
+  'rap_studio_v3_3', 'rap_studio_v3_2', 'rap_studio_v3_1', 'rap_studio_v3',
+  'rap_studio_v2_2', 'rap_studio_v2_1', 'rap_studio_v2', 'rap_studio_v1', 'rapStudioState'
+];
+const IDB_NAME = 'rap-studio-audio-v1';
+const VALID_THEMES = ['nocturne', 'carnet', 'y2k', 'aero', 'xp'];
+const SECTION_TYPES = ['Intro', 'Couplet', 'Refrain', 'Pont', 'Outro'];
+const STATUS_LABELS = { idea: 'Idée', wip: 'En cours', ready: 'Prêt à poser' };
+const ENERGY_OPTIONS = ['Posé', 'Mélancolique', 'Tendue', 'Mélodique', 'Brute', 'Explosive'];
+const FOLDER_KINDS = [
+  { id: 'ep', label: 'EP' },
+  { id: 'album', label: 'Album' },
+  { id: 'single', label: 'Single' },
+  { id: 'dossier', label: 'Dossier' },
+];
+const IDEA_TAGS = ['Punchline', 'Rime', 'Ref', 'Concept', 'Ambiance'];
+const RHYME_REGISTERS = ['Général', 'Mélancolique', 'Egotrip', 'Rock/Grunge', 'Trap', 'Hyperpop', 'Boom Bap'];
+const TAKE_TAGS = ['Libre', 'Intro', 'Couplet', 'Refrain', 'Pont', 'Outro'];
+const DEFAULT_CHECKLIST = ['Idée', 'Couplet 1', 'Refrain', 'Couplet 2', 'Relecture répétitions', 'Prise test'];
+
+const DRUM_PRESETS = {
+  click: { label: 'Clic pur', swing: 0, steps: [[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0]] },
+  boombap: { label: 'Boom-Bap', swing: 18, steps: [[1,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0],[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],[1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]] },
+  trap: { label: 'Trap', swing: 0, steps: [[1,0,0,0,0,0,0,1,0,0,1,0,0,1,0,0],[0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0],[1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]] },
+  rock: { label: 'Rock / Énergique', swing: 0, steps: [[1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0],[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1],[1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]] },
+};
+
+const STOP_WORDS = new Set('les,des,une,que,qui,quoi,dont,pour,dans,par,sur,sous,avec,sans,chez,vers,mais,donc,car,plus,moins,très,tres,bien,mal,tout,tous,toute,toutes,rien,pas,non,oui,mon,ton,son,mes,tes,ses,nos,vos,leur,leurs,est,sont,être,etre,avoir,faire,vais,vas,vont,suis,était,etait,cette,cet,ces,comme,quand,alors,aussi,encore,déjà,deja,ici,lui,elle,nous,vous,ils,eux,moi,toi,soi,aux,même,meme,faut'.split(','));
+
+const RAW_RHYMES = {
+  'Général': 'aller,parler,rêver,briller,passer,garder,trouver,marcher,tomber,lancer,chanter,danser,écouter,regarder,compter,porter,monter,quitter,rester,changer,bateau,tableau,oiseau,cadeau,château,manteau,couteau,niveau,bureau,morceau,rideau,chapeau,drapeau,eau,matin,chemin,destin,jardin,terrain,soudain,demain,humain,dessin,cousin,voisin,moulin,main,pain,fin,train,moment,devant,argent,absent,enfant,océan,volcan,printemps,souvent,présent,temps,vent,dent,champ,sang,rang,maison,raison,saison,chanson,horizon,prison,leçon,salon,façon,poison,blason,pont,front,mont,rond,fond,genou,voyou,caillou,hibou,bijou,trou,fou,coup,loup,bout,goût,doux,autour,toujours,parcours,secours,velours,jour,tour,cour,four,lourd,sourd,étoile,voile,toile,miroir,espoir,devoir,savoir,pouvoir,trottoir,couloir,soir,noir,voir,boire,chaleur,douceur,fureur,lueur,erreur,valeur,couleur,bonheur,moteur,hauteur,cœur,sœur,peur,fleur,heure,merci,infini,abri,oubli,récit,esprit,crédit,survie,magie,envie,vie,nuit,bruit,minuit,produit,circuit,pluie,conduit,poursuit,détruit,fruit,puits,voilà,déjà,climat,éclat,combat,hasard,regard,départ,retard,canard,part,tard,art,inconnu,aperçu,vécu,perdu,tendu,avenue,statue,tortue,retenue,bienvenue,rue,vue,nue,lumière,rivière,pierre,frontière,manière,prière,solaire,contraire,salaire,mystère,terre,verre,mer,fer,air,clair,voyage,nuage,visage,message,courage,orage,mirage,rivage,passage,héritage,page,cage,âge,sage,rage,vraiment,lentement,clairement,librement,doucement,simplement,justement,seulement,émotion,question,direction,attention,solution,passion,mission,version,tension,vision,soleil,réveil,sommeil,conseil,merveille,bouteille,oreille,pareil,appareil,encore,trésor,décor,effort,accord,record,rapport,support,confort,ressort,or,bord,nord,port,sort,corps,fort,mort'.split(','),
+  'Mélancolique': 'cendre,silence,absence,brume,amertume,pluie,ennui,cicatrice,abîme,larmes,fantôme,décombres,ombre,pénombre,automne,frisson,fissure,blessure,solitude,mélancolie,nostalgie,crépuscule,douleur,pâleur,nuée,fanée,soupir,dérive,chagrin,déclin'.split(','),
+  'Egotrip': 'couronne,trône,légende,ascension,trophée,palmarès,sommet,prestige,prodige,empire,délire,audace,tenace,flamme,palace,victoire,gloire,mémoire,armure,allure,foudre,numéro,héros,brio,icône,champion,statut,verdict,triomphe'.split(','),
+  'Rock/Grunge': 'sature,morsure,cassure,larsen,rouille,asphalte,goudron,chaudron,névrose,dose,frénésie,anarchie,cri,tempête,défaite,béton,flacon,guitare,vacarme,vertige,marteau,chaos,infernal,brutal,métal,fureur,fracture,rupture'.split(','),
+  'Trap': 'chrome,dôme,phantom,liasse,glace,cadence,tendance,radar,phare,bitume,fumée,allumée,blinder,calibre,équilibre,vitesse,richesse,détresse,billets,ténèbres,carbone,zone,droïde,liquide,bolide,froid,droite,toit'.split(','),
+  'Hyperpop': 'pixel,cyber,laser,glitch,flash,néon,saturne,nocturne,sucre,éther,système,cristal,arcade,éclat,plasma,hologramme,verre,binaire,nitro,turbo,écho,vortex,synthèse,falaise,nuage,prismatique,électrique'.split(','),
+  'Boom Bap': 'vinyle,style,carnet,stylo,micro,tempo,ghetto,cadence,sentence,éloquence,paroles,école,boussole,sillon,béton,musique,chronique,tactique,logique,quartier,cahier,papier,encre,plume,vérité,gravure,mesure'.split(','),
+};
+
+const CHALLENGE_THEMES = {
+  'Général': ['Une ville la nuit', 'Un départ sans retour', 'Le temps qui file', 'Un souvenir d’enfance', 'Regarder par la fenêtre'],
+  'Mélancolique': ['La pluie sur le carreau', 'Un message jamais envoyé', 'La dernière bougie', 'Rentrée silencieuse'],
+  'Egotrip': ['Arrivée au sommet', 'Personne ne l’a vu venir', 'Couronne sur la tête', 'Entrée en scène'],
+  'Rock/Grunge': ['Ampli à fond dans le garage', 'Asphalte et larsen', 'Tout casser pour reconstruire'],
+  'Trap': ['Vitesse de nuit', 'Vitres teintées', 'Ville glacée', 'Sortie de zone'],
+  'Hyperpop': ['Bug dans la matrice', 'Cœur numérique', 'Étoiles en plastique', 'Néon à 200 %'],
+  'Boom Bap': ['Carnet ouvert à 3h du mat', 'Sur un vieux vinyle', 'L’école du bitume', 'Stylo bic et feuille quadrillée'],
+};
+const CHALLENGE_RULES = ['Rimes croisées ABAB', 'Zéro ad-lib', 'Rimes internes obligatoires', '16 mesures sans pause', 'Allitérations en S / R', 'Finir chaque bloc par une image'];
+
+const GUIDED_EXERCISES = [
+  { id: 'ex1', title: 'Coupe 30 %', focus: 'Concision', dur: 180, desc: 'Prends 4 mesures existantes et réécris-les en gardant le même sens mais avec un tiers de mots en moins.' },
+  { id: 'ex2', title: 'Rimes croisées strictes ABAB', focus: 'Rimes', dur: 240, desc: 'Écris 8 mesures en respectant strictement le schéma ABAB sur les 4 premières et CDCD sur les 4 suivantes.' },
+  { id: 'ex3', title: 'Allitération imposée', focus: 'Rimes', dur: 180, desc: 'Choisis une consonne (S, R, K ou P) et place-la au moins 3 fois par mesure pendant 4 mesures.' },
+  { id: 'ex4', title: 'Anaphore / même accroche', focus: 'Flow', dur: 180, desc: 'Écris 4 mesures qui commencent toutes exactement par le même groupe de 2 ou 3 mots.' },
+  { id: 'ex5', title: 'Changement de point de vue', focus: 'Images', dur: 240, desc: 'Prends une idée écrite à la 1re personne (« je ») et réécris-la entièrement à la 2e personne (« tu »).' },
+  { id: 'ex6', title: 'Chute différée', focus: 'Images', dur: 180, desc: 'Installe un décor calme pendant 3 mesures consécutives, puis frappe avec un contraste net sur la 4e.' },
+  { id: 'ex7', title: '100 % concret', focus: 'Concision', dur: 300, desc: 'Écris 8 mesures sans aucun mot abstrait (pas de liberté, amour, destin, temps, peur) : uniquement du visible.' },
+  { id: 'ex8', title: 'Refrain 1 gimmick', focus: 'Flow', dur: 180, desc: 'Écris un refrain de 4 mesures basé sur une seule phrase courte en changeant juste son placement rythmique.' },
+  { id: 'ex9', title: 'Montée en tension', focus: 'Flow', dur: 240, desc: '4 mesures à densité syllabique croissante : 8 syllabes → 10 → 12 → 16 syllabes pour accélérer le flow.' },
+];
+
+/* ============================================================================
+ * UTILITAIRES PURS (SAFE, SANS EFFET DE BORD)
+ * ============================================================================ */
+const uid = (p = 'id') => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+const clone = (x) => { try { return JSON.parse(JSON.stringify(x)); } catch { return x; } };
+const slug = (s) => (s || 'fichier').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'fichier';
+const fmtDur = (sec) => { const s = Math.max(0, Math.round(sec || 0)), m = Math.floor(s / 60), r = s % 60; return m ? `${m} min ${String(r).padStart(2, '0')} s` : `${r}s`; };
+const fmtShort = (sec) => { const s = Math.max(0, Math.round(sec || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const fmtBytes = (b) => { if (!b) return '0 Mo'; const mb = b / (1024 * 1024); return mb < 0.1 ? `${Math.max(1, Math.round(b / 1024))} Ko` : `${mb.toFixed(1)} Mo`; };
+
+function downloadText(name, content, mime = 'text/plain;charset=utf-8') {
+  try {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 1500);
+  } catch {}
+}
+
+function copyText(text) {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopy(text));
+    }
+  } catch {}
+  return Promise.resolve(fallbackCopy(text));
+}
+function fallbackCopy(text) {
+  try {
+    const t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(t); return ok;
+  } catch { return false; }
+}
+
+function stripAdlibs(text, includeAdlibs = false) {
+  if (!text) return '';
+  let s = String(text).replace(/\/\/?/g, ' ').replace(/\[[^\]]*\]/g, ' ');
+  s = includeAdlibs ? s.replace(/[()]/g, ' ') : s.replace(/\([^)]*\)/g, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+function countSyllables(text, includeAdlibs = false) {
+  const clean = stripAdlibs(text, includeAdlibs).toLowerCase();
+  if (!clean) return 0;
+  const words = clean.split(/[\s'’\-.,;:!?«»"]+/).filter(Boolean);
+  let tot = 0;
+  words.forEach((raw, idx) => {
+    const w = raw.replace(/[^a-zàâäéèêëîïôöùûüÿçœæ]/g, '');
+    if (!w) return;
+    const m = w.match(/[aeiouyàâäéèêëîïôöùûüÿœæ]+/g);
+    let n = m ? m.length : 0;
+    if (n > 1 && idx === words.length - 1 && (/[e]$/.test(w) && !/(ée|ie|ue|oe)$/.test(w) || (/es$/.test(w) && w.length > 3))) n--;
+    tot += Math.max(1, n);
+  });
+  return tot;
+}
+function pKey(raw) {
+  let w = (raw || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '');
+  if (w.length < 2) return '';
+  w = w.replace(/(tions?|sions?)$/, 'sion').replace(/(eaux?|aux?)$/, 'o').replace(/(eurs?)$/, 'eur').replace(/(aires?|eres?|erres?)$/, 'er')
+       .replace(/(ages?)$/, 'aj').replace(/(ments?)$/, 'man').replace(/(ains?|eins?|ins?|uns?)$/, 'in').replace(/(ans?|ens?)$/, 'an')
+       .replace(/(ons?|oms?)$/, 'on').replace(/(ours?)$/, 'our').replace(/(oirs?|oires?)$/, 'war').replace(/(uies?|uits?)$/, 'ui')
+       .replace(/(eilles?|eils?)$/, 'ey').replace(/(elles?|els?)$/, 'el').replace(/(ises?|ices?)$/, 'is').replace(/(ales?|als?)$/, 'al')
+       .replace(/(ies?|its?|is)$/, 'i').replace(/(ues?|us?)$/, 'u').replace(/(ees?|ez|er|ai|et)$/, 'e').replace(/(es|e|s|t|d|x|z)$/, '');
+  return w.length <= 2 ? w : w.slice(-3);
+}
+const RHYME_ENTRIES = Object.entries(RAW_RHYMES).flatMap(([register, words]) =>
+  words.map((word) => ({ word, end: pKey(word), register, syl: countSyllables(word) }))
+);
+function lastWord(line, includeAdlibs = false) {
+  const ws = stripAdlibs(line, includeAdlibs).split(/[\s'’.,;:!?«»"]+/).filter(Boolean);
+  return ws.length ? ws[ws.length - 1] : '';
+}
+function analyzeRhymes(lines, includeAdlibs, showInternals, showMulti) {
+  const endKeys = lines.map((l) => pKey(lastWord(l.text, includeAdlibs)));
+  const counts = {};
+  endKeys.forEach((k) => { if (k.length >= 2) counts[k] = (counts[k] || 0) + 1; });
+  const colorMap = {};
+  const families = [];
+  let c = 0;
+  Object.keys(counts).forEach((k) => {
+    if (counts[k] >= 2) {
+      const ci = c % 6;
+      colorMap[k] = ci;
+      families.push({ key: k, colorIdx: ci, count: counts[k] });
+      c++;
+    }
+  });
+  const multiBadge = lines.map(() => 0);
+  if (showMulti) {
+    const mm = {};
+    lines.forEach((l, i) => {
+      const ws = stripAdlibs(l.text, includeAdlibs).split(/[\s'’.,;:!?«»"]+/).filter((x) => x.length >= 2);
+      if (ws.length >= 2) {
+        const k2 = pKey(ws[ws.length - 2]) + '_' + pKey(ws[ws.length - 1]);
+        if (k2.length >= 4) (mm[k2] = mm[k2] || []).push(i);
+      }
+    });
+    Object.values(mm).forEach((idxs) => { if (idxs.length >= 2) idxs.forEach((i) => { multiBadge[i] = Math.max(multiBadge[i], 2); }); });
+  }
+  const internalKeys = lines.map((l) => {
+    const set = new Set();
+    if (!showInternals) return set;
+    const ws = stripAdlibs(l.text, includeAdlibs).split(/[\s'’.,;:!?«»"]+/).filter((x) => x.length >= 3);
+    const kc = {};
+    ws.forEach((w) => { const k = pKey(w); if (k.length >= 2) kc[k] = (kc[k] || 0) + 1; });
+    Object.keys(kc).forEach((k) => { if (kc[k] >= 2) set.add(k); });
+    return set;
+  });
+  let rhymed = 0;
+  endKeys.forEach((k) => { if (k && k in colorMap) rhymed++; });
+  const scheme = [];
+  for (let i = 0; i < endKeys.length; i += 4) {
+    const g = endKeys.slice(i, i + 4);
+    const labels = {}, alpha = 'ABCD'; let ai = 0;
+    const sig = g.map((k) => { if (!k) return '-'; if (!(k in labels)) labels[k] = alpha[ai++ % 4]; return labels[k]; }).join('');
+    if (sig === 'AABB' || sig === 'ABAB' || sig === 'ABBA') scheme.push(sig);
+  }
+  return { endKeys, colorMap, families, multiBadge, internalKeys, rhymePct: lines.length ? Math.round((rhymed / lines.length) * 100) : 0, scheme };
+}
+function analyzeReps(sections, scope, includeAdlibs) {
+  const global = {}, perBlock = {};
+  sections.forEach((s) => {
+    const bc = {};
+    (s.variants[s.activeVariant] || []).forEach((l) => {
+      stripAdlibs(l.text, includeAdlibs).toLowerCase().split(/[\s'’\-.,;:!?«»"]+/).filter(Boolean).forEach((w) => {
+        if (w.length <= 2 || STOP_WORDS.has(w)) return;
+        bc[w] = (bc[w] || 0) + 1; global[w] = (global[w] || 0) + 1;
+      });
+    });
+    perBlock[s.id] = bc;
+  });
+  const top = Object.entries(global).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  return { global, perBlock, top, threshold: scope === 'block' ? 2 : 3 };
+}
+function splitLineInto4Beats(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return ['', '', '', ''];
+  if (raw.includes('/')) {
+    const parts = raw.split(/\s*\/\/?\s*/).map((s) => s.trim());
+    return [0, 1, 2, 3].map((i) => parts[i] || '');
+  }
+  const words = raw.split(/\s+/).filter(Boolean);
+  if (!words.length) return ['', '', '', ''];
+  const out = [[], [], [], []];
+  words.forEach((w, i) => {
+    const idx = Math.min(3, Math.floor((i * 4) / Math.max(4, words.length)));
+    out[idx].push(w);
+  });
+  return out.map((arr) => arr.join(' '));
+}
+
+function makeDefaultChecklist() {
+  return DEFAULT_CHECKLIST.map((label, i) => ({ id: `ck_${i}_${label.slice(0, 3)}`, label, done: i === 0 }));
+}
+function makePattern(label = 'A', preset = 'boombap') {
+  const p = DRUM_PRESETS[preset] || DRUM_PRESETS.boombap;
+  return { id: uid('pat'), label, swing: p.swing, steps: p.steps.map((r) => [...r]) };
+}
+function makeSection(type = 'Couplet', lines = ['', '', '', '']) {
+  return {
+    id: uid('sec'), type, activeVariant: 'A',
+    variants: {
+      A: lines.map((t) => ({ id: uid('ln'), text: t, sylOffset: 0 })),
+      B: lines.map(() => ({ id: uid('ln'), text: '', sylOffset: 0 })),
+    },
+    flowGrids: {},
+  };
+}
+function makeProject(title = 'Nouveau son', folderId = null, trackOrder = 0) {
+  const now = Date.now();
+  return {
+    id: uid('prj'), title, bpm: 92, status: 'wip', notes: '',
+    folderId: folderId || null, trackOrder, createdAt: now, updatedAt: now,
+    intent: { coreIdea: '', images: ['', '', ''], energy: '', mood: '', note: '', showInSheet: true },
+    checklist: makeDefaultChecklist(),
+    snapshots: [],
+    sections: [makeSection('Couplet'), makeSection('Refrain')],
+    projectIdeas: [],
+    beat: {
+      activePatternIdx: 0,
+      patterns: [makePattern('A', 'boombap'), makePattern('B', 'trap'), makePattern('C', 'click')],
+      volumes: [0.9, 0.8, 0.55, 0.5], mutes: [false, false, false, false],
+    },
+    audioSettings: { persistInstru: false, instruMeta: null, instruVolume: 0.85, syncInstru: true, loopA: null, loopB: null, loopOn: false },
+  };
+}
+const estSec = (sec, bpm) => (Math.max(1, (sec?.variants?.[sec.activeVariant || 'A'] || []).length) * 4 * 60) / Math.max(50, Math.min(200, Number(bpm) || 92));
+const estProjectSec = (p) => (p?.sections || []).reduce((a, s) => a + estSec(s, p.bpm), 0);
+const checklistProgress = (p) => {
+  const list = p?.checklist || [];
+  return { done: list.filter((c) => c.done).length, total: list.length };
+};
+
+/* ============================================================================
+ * INDEXEDDB AUDIO (repli mémoire automatique, zéro blocage)
+ * ============================================================================ */
+const memAudio = { takes: [], instrus: {} };
+let idbDisabled = false;
+function openIDB() {
+  return new Promise((res, rej) => {
+    if (idbDisabled || typeof indexedDB === 'undefined') return rej(new Error('no idb'));
+    try {
+      const r = indexedDB.open(IDB_NAME, 1);
+      r.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('voiceTakes')) {
+          const st = db.createObjectStore('voiceTakes', { keyPath: 'id' });
+          st.createIndex('projectId', 'projectId', { unique: false });
+        }
+        if (!db.objectStoreNames.contains('projectInstrumentals')) db.createObjectStore('projectInstrumentals', { keyPath: 'projectId' });
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => { idbDisabled = true; rej(r.error); };
+    } catch (e) { idbDisabled = true; rej(e); }
+  });
+}
+async function idbGetTakes(projectId) {
+  try {
+    const db = await openIDB();
+    return await new Promise((res) => {
+      const tx = db.transaction('voiceTakes', 'readonly');
+      const req = tx.objectStore('voiceTakes').index('projectId').getAll(projectId);
+      req.onsuccess = () => { db.close(); res((req.result || []).sort((a, b) => b.createdAt - a.createdAt)); };
+      req.onerror = () => { db.close(); res([]); };
+    });
+  } catch { return memAudio.takes.filter((t) => t.projectId === projectId); }
+}
+async function idbPutTake(take) {
+  try {
+    const db = await openIDB();
+    await new Promise((res) => {
+      const tx = db.transaction('voiceTakes', 'readwrite');
+      tx.objectStore('voiceTakes').put(take);
+      tx.oncomplete = () => { db.close(); res(); };
+      tx.onerror = () => { db.close(); memAudio.takes.unshift(take); res(); };
+    });
+  } catch { memAudio.takes.unshift(take); }
+}
+async function idbDelTake(id) {
+  try {
+    const db = await openIDB();
+    await new Promise((res) => {
+      const tx = db.transaction('voiceTakes', 'readwrite');
+      tx.objectStore('voiceTakes').delete(id);
+      tx.oncomplete = () => { db.close(); res(); };
+      tx.onerror = () => { db.close(); res(); };
+    });
+  } catch { memAudio.takes = memAudio.takes.filter((t) => t.id !== id); }
+}
+async function idbDelProjectAudio(projectId) {
+  try {
+    const takes = await idbGetTakes(projectId);
+    const db = await openIDB();
+    await new Promise((res) => {
+      const tx = db.transaction(['voiceTakes', 'projectInstrumentals'], 'readwrite');
+      const vt = tx.objectStore('voiceTakes');
+      takes.forEach((t) => vt.delete(t.id));
+      tx.objectStore('projectInstrumentals').delete(projectId);
+      tx.oncomplete = () => { db.close(); res(); };
+      tx.onerror = () => { db.close(); res(); };
+    });
+  } catch {
+    memAudio.takes = memAudio.takes.filter((t) => t.projectId !== projectId);
+    delete memAudio.instrus[projectId];
+  }
+}
+async function idbGetInstru(projectId) {
+  try {
+    const db = await openIDB();
+    return await new Promise((res) => {
+      const tx = db.transaction('projectInstrumentals', 'readonly');
+      const req = tx.objectStore('projectInstrumentals').get(projectId);
+      req.onsuccess = () => { db.close(); res(req.result || null); };
+      req.onerror = () => { db.close(); res(null); };
+    });
+  } catch { return memAudio.instrus[projectId] || null; }
+}
+async function idbPutInstru(projectId, rec) {
+  try {
+    const db = await openIDB();
+    await new Promise((res) => {
+      const tx = db.transaction('projectInstrumentals', 'readwrite');
+      tx.objectStore('projectInstrumentals').put({ projectId, ...rec });
+      tx.oncomplete = () => { db.close(); res(); };
+      tx.onerror = () => { db.close(); memAudio.instrus[projectId] = { projectId, ...rec }; res(); };
+    });
+  } catch { memAudio.instrus[projectId] = { projectId, ...rec }; }
+}
+async function idbDelInstru(projectId) {
+  try {
+    const db = await openIDB();
+    await new Promise((res) => {
+      const tx = db.transaction('projectInstrumentals', 'readwrite');
+      tx.objectStore('projectInstrumentals').delete(projectId);
+      tx.oncomplete = () => { db.close(); res(); };
+      tx.onerror = () => { db.close(); res(); };
+    });
+  } catch { delete memAudio.instrus[projectId]; }
+}
+
+/* ============================================================================
+ * DONNÉES INITIALES & MIGRATION V1 → V4
+ * ============================================================================ */
+function buildDefaultState() {
+  const now = Date.now(), fId = 'fld_demo';
+  const p = {
+    ...makeProject('Néon sur le bitume', fId, 0),
+    id: 'prj_demo_1', bpm: 94, notes: 'Voix proche du micro, couplet posé.',
+    intent: { coreIdea: 'Traverser la ville nocturne avec calme et lucidité.', images: ['néons froids', 'pluie', 'boussole'], energy: 'Mélancolique', mood: 'Nocturne', note: '', showInSheet: true },
+    sections: [
+      makeSection('Couplet', [
+        'Sous les néons froids je traverse la nuit (ouais)',
+        'Le carnet ouvert et les yeux sur la pluie',
+        "J'écris mes mesures dans le calme et le bruit /",
+        '[calme] La ville s’efface quand le beat me conduit //',
+      ]),
+      makeSection('Refrain', [
+        "On avance dans l'ombre jusqu'au lever du matin",
+        'Le stylo comme boussole pour tracer le chemin',
+        'Rien ne nous arrête même si le ciel est gris (jamais)',
+        "La lumière s'allume dès que la rime jaillit",
+      ]),
+    ],
+  };
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    ui: {
+      theme: 'nocturne', carnetVariant: 'papier', y2kScanlines: true, xpVariant: 'luna',
+      showRhymes: true, showInternals: false, showMulti: true, showAdlibs: true,
+      countAdlibs: false, showReps: false, repScope: 'block',
+      useTargetGauge: true, targetMin: 5, targetMax: 20,
+    },
+    folders: [{ id: fId, name: 'Nuit Froide', kind: 'ep', note: 'Premier EP nocturne.', createdAt: now - 86400000 }],
+    projects: [p],
+    activeProjectId: p.id,
+    ideas: [
+      { id: 'id_1', text: "On garde le silence comme une armure d'hiver", tag: 'Punchline', pinned: true, createdAt: now - 900000 },
+      { id: 'id_2', text: 'Refrain court 4 mesures avec voix doublée', tag: 'Ref', pinned: false, createdAt: now - 600000 },
+      { id: 'id_3', text: 'Rime : horizon / frisson / maison', tag: 'Rime', pinned: false, createdAt: now - 300000 },
+    ],
+    customRhymes: [],
+  };
+}
+
+function migrateState(raw) {
+  if (!raw || typeof raw !== 'object') return buildDefaultState();
+  const base = buildDefaultState();
+  const uiR = raw.ui || {};
+  let theme = uiR.theme || raw.theme || 'nocturne';
+  if (theme === 'trash' || !VALID_THEMES.includes(theme)) theme = 'nocturne';
+  const ui = {
+    ...base.ui, ...uiR, theme,
+    carnetVariant: uiR.carnetVariant === 'encre' || uiR.carnetVariant === 'ink' ? 'encre' : 'papier',
+    y2kScanlines: typeof uiR.y2kScanlines === 'boolean' ? uiR.y2kScanlines : true,
+    xpVariant: uiR.xpVariant === 'classic' ? 'classic' : 'luna',
+  };
+  delete ui.trashGrain;
+  const folders = Array.isArray(raw.folders) ? raw.folders.filter((f) => f && f.id && f.name).map((f) => ({
+    id: String(f.id), name: String(f.name),
+    kind: ['album', 'ep', 'single', 'dossier'].includes(f.kind) ? f.kind : 'dossier',
+    note: String(f.note || ''), createdAt: Number(f.createdAt) || Date.now(),
+  })) : [];
+  const fSet = new Set(folders.map((f) => f.id));
+  const projects = Array.isArray(raw.projects) && raw.projects.length ? raw.projects.map((p, i) => ({
+    ...makeProject(p.title || 'Sans titre', p.folderId && fSet.has(p.folderId) ? p.folderId : null, Number(p.trackOrder) || i),
+    ...p,
+    folderId: p.folderId && fSet.has(p.folderId) ? p.folderId : null,
+    trackOrder: Number(p.trackOrder) || i,
+    bpm: Math.max(50, Math.min(200, Number(p.bpm) || 92)),
+    status: ['idea', 'wip', 'ready'].includes(p.status) ? p.status : 'wip',
+    intent: p.intent && typeof p.intent === 'object' ? {
+      coreIdea: String(p.intent.coreIdea || ''),
+      images: Array.isArray(p.intent.images) ? [0, 1, 2].map((idx) => String(p.intent.images[idx] || '')) : ['', '', ''],
+      energy: ENERGY_OPTIONS.includes(p.intent.energy) ? p.intent.energy : '',
+      mood: String(p.intent.mood || ''),
+      note: String(p.intent.note || ''),
+      showInSheet: p.intent.showInSheet !== false,
+    } : { coreIdea: '', images: ['', '', ''], energy: '', mood: '', note: '', showInSheet: true },
+    checklist: Array.isArray(p.checklist) && p.checklist.length ? p.checklist.map((c) => ({
+      id: c.id || uid('ck'), label: String(c.label || ''), done: !!c.done,
+    })) : makeDefaultChecklist(),
+    snapshots: Array.isArray(p.snapshots) ? p.snapshots.slice(0, 15) : [],
+    sections: Array.isArray(p.sections) && p.sections.length ? p.sections.map((s) => ({
+      id: s.id || uid('sec'), type: s.type || 'Couplet', activeVariant: s.activeVariant === 'B' ? 'B' : 'A',
+      variants: {
+        A: (s.variants?.A?.length ? s.variants.A : [{ id: uid('ln'), text: '', sylOffset: 0 }]).map((l) => ({ id: l.id || uid('ln'), text: String(l.text || ''), sylOffset: Number(l.sylOffset) || 0 })),
+        B: (s.variants?.B?.length ? s.variants.B : [{ id: uid('ln'), text: '', sylOffset: 0 }]).map((l) => ({ id: l.id || uid('ln'), text: String(l.text || ''), sylOffset: Number(l.sylOffset) || 0 })),
+      },
+      flowGrids: s.flowGrids && typeof s.flowGrids === 'object' ? s.flowGrids : {},
+    })) : [makeSection('Couplet')],
+    projectIdeas: Array.isArray(p.projectIdeas) ? p.projectIdeas : [],
+  })) : base.projects;
+  return {
+    schemaVersion: SCHEMA_VERSION, ui, folders, projects,
+    activeProjectId: projects.some((p) => p.id === raw.activeProjectId) ? raw.activeProjectId : projects[0].id,
+    ideas: Array.isArray(raw.ideas) ? raw.ideas : [],
+    customRhymes: Array.isArray(raw.customRhymes) ? raw.customRhymes : [],
+  };
+}
+
+function loadState() {
+  try {
+    if (typeof localStorage === 'undefined') return buildDefaultState();
+    const cur = localStorage.getItem(STORAGE_KEY);
+    if (cur) return migrateState(JSON.parse(cur));
+    for (const k of LEGACY_KEYS) {
+      const old = localStorage.getItem(k);
+      if (old) return migrateState(JSON.parse(old));
+    }
+  } catch {}
+  return buildDefaultState();
+}
+
+/* ============================================================================
+ * CSS INTÉGRÉ (5 THÈMES, LIQUID GLASS, MOBILE iOS, GRILLE 1-2-3-4, ZEN)
+ * ============================================================================ */
+const GLOBAL_CSS = `
+:root { --header-height: 52px; --safe-top: env(safe-area-inset-top,0px); --safe-bottom: env(safe-area-inset-bottom,0px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body, #root { margin: 0; padding: 0; min-height: 100dvh; }
+.rs-root { position: relative; min-height: 100dvh; background: var(--bg); color: var(--text); font-family: var(--font-ui); overflow-x: hidden; }
+
+.rs-root[data-theme="nocturne"] {
+  --bg:#0E0F12; --panel:#17191E; --panel-2:#1E2128; --border:#262932; --text:#F0F2F5; --text-muted:#8A909E;
+  --accent:#38BDF8; --accent-text:#06141F; --danger:#F87171; --success:#34D399; --radius:10px; --radius-btn:8px;
+  --font-ui:"Inter",system-ui,-apple-system,sans-serif; --font-display:"Plus Jakarta Sans",system-ui,sans-serif; --font-mono:"JetBrains Mono",ui-monospace,monospace;
+  --r0:rgba(110,231,183,.22); --rt0:#6EE7B7; --r1:rgba(252,211,77,.22); --rt1:#FCD34D; --r2:rgba(252,165,165,.22); --rt2:#FCA5A5;
+  --r3:rgba(196,181,253,.22); --rt3:#C4B5FD; --r4:rgba(147,197,253,.22); --rt4:#93C5FD; --r5:rgba(253,186,116,.22); --rt5:#FDBA74;
+  --header-bg:rgba(14,15,18,.94); --shadow:0 8px 24px rgba(0,0,0,.35);
+}
+.rs-root[data-theme="carnet"][data-variant="papier"] {
+  --bg:#ECE8DF; --panel:#F6F3EC; --panel-2:#E4DFD4; --border:#2B2825; --text:#181715; --text-muted:#5A544B;
+  --accent:#E63946; --accent-text:#FFFFFF; --danger:#C1121F; --success:#2A9D8F; --radius:2px; --radius-btn:2px;
+  --font-ui:"IBM Plex Mono",ui-monospace,monospace; --font-display:"Archivo Black",system-ui,sans-serif; --font-mono:"IBM Plex Mono",ui-monospace,monospace;
+  --r0:#F4E04D; --rt0:#181715; --r1:#B5E48C; --rt1:#181715; --r2:#FF9EBB; --rt2:#181715; --r3:#8ECAE6; --rt3:#181715; --r4:#FFD166; --rt4:#181715; --r5:#CDB4DB; --rt5:#181715;
+  --header-bg:#F6F3EC; --shadow:3px 3px 0 #2B2825;
+}
+.rs-root[data-theme="carnet"][data-variant="encre"] {
+  --bg:#141210; --panel:#1E1B18; --panel-2:#282420; --border:#4A443D; --text:#F3EFE7; --text-muted:#A8A095;
+  --accent:#E63946; --accent-text:#FFFFFF; --danger:#FF6B6B; --success:#52B788; --radius:2px; --radius-btn:2px;
+  --font-ui:"IBM Plex Mono",ui-monospace,monospace; --font-display:"Archivo Black",system-ui,sans-serif; --font-mono:"IBM Plex Mono",ui-monospace,monospace;
+  --r0:rgba(244,224,77,.3); --rt0:#FFF3B0; --r1:rgba(181,228,140,.28); --rt1:#D9ED92; --r2:rgba(255,158,187,.28); --rt2:#FFD6E0;
+  --r3:rgba(142,202,230,.28); --rt3:#CAF0F8; --r4:rgba(255,209,102,.28); --rt4:#FFE8A3; --r5:rgba(205,180,219,.28); --rt5:#E9D8FD;
+  --header-bg:#1E1B18; --shadow:3px 3px 0 #000;
+}
+.rs-root[data-theme="y2k"] {
+  --bg:#07080B; --panel:#0D1017; --panel-2:#121722; --border:#273042; --text:#E2F1E7; --text-muted:#6B7A8F;
+  --accent:#A3FF12; --accent-text:#050806; --danger:#D946EF; --success:#00E5FF; --radius:2px; --radius-btn:2px;
+  --font-ui:"JetBrains Mono",ui-monospace,monospace; --font-display:"JetBrains Mono",ui-monospace,monospace; --font-mono:"JetBrains Mono",ui-monospace,monospace;
+  --r0:rgba(163,255,18,.18); --rt0:#A3FF12; --r1:rgba(0,229,255,.18); --rt1:#00E5FF; --r2:rgba(217,70,239,.22); --rt2:#F0ABFC;
+  --r3:rgba(250,204,21,.18); --rt3:#FDE047; --r4:rgba(56,189,248,.2); --rt4:#7DD3FC; --r5:rgba(251,146,60,.2); --rt5:#FDBA74;
+  --header-bg:rgba(7,8,11,.95); --shadow:0 0 18px rgba(0,229,255,.08);
+  background-image: linear-gradient(rgba(17,22,29,.6) 1px,transparent 1px), linear-gradient(90deg,rgba(17,22,29,.6) 1px,transparent 1px);
+  background-size: 28px 28px;
+}
+.rs-scanlines { position:fixed; inset:0; pointer-events:none; z-index:40; background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(0,0,0,.18) 3px); }
+
+.rs-root[data-theme="aero"] {
+  --bg:#0A6EC2; --panel:rgba(255,255,255,.32); --panel-2:rgba(255,255,255,.42); --border:rgba(255,255,255,.72);
+  --text:#062033; --text-muted:#1E435E; --accent:#0284C7; --accent-text:#FFFFFF; --danger:#E11D48; --success:#059669;
+  --radius:16px; --radius-btn:999px;
+  --font-ui:"Plus Jakarta Sans","Inter",system-ui,sans-serif; --font-display:"Plus Jakarta Sans",system-ui,sans-serif; --font-mono:"JetBrains Mono",ui-monospace,monospace;
+  --r0:rgba(16,185,129,.34); --rt0:#064E3B; --r1:rgba(245,158,11,.36); --rt1:#78350F; --r2:rgba(225,29,72,.30); --rt2:#881337;
+  --r3:rgba(99,102,241,.32); --rt3:#312E81; --r4:rgba(6,182,212,.36); --rt4:#164E63; --r5:rgba(234,88,12,.34); --rt5:#7C2D12;
+  --header-bg:rgba(255,255,255,.28); --shadow:0 10px 28px rgba(3,46,82,.18);
+  background:linear-gradient(145deg,#0A6EC2 0%,#0EA5E9 40%,#14B8A6 75%,#6EE7B7 100%);
+}
+.rs-aero-bg {
+  position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden;
+  background:
+    radial-gradient(circle at 14% 18%,rgba(224,242,254,.9) 0%,rgba(14,165,233,.18) 30%,transparent 56%),
+    radial-gradient(circle at 86% 14%,rgba(110,231,183,.85) 0%,rgba(20,184,166,.22) 32%,transparent 58%),
+    radial-gradient(circle at 72% 84%,rgba(10,110,194,.8) 0%,rgba(14,165,233,.28) 34%,transparent 62%),
+    linear-gradient(155deg,#0A6EC2 0%,#0EA5E9 42%,#14B8A6 78%,#A7F3D0 100%);
+}
+.rs-aero-orb { position:absolute; border-radius:50%; background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.86) 0%,rgba(255,255,255,.22) 40%,rgba(14,165,233,.12) 70%,rgba(255,255,255,.45) 100%); box-shadow:inset 0 2px 12px rgba(255,255,255,.8),0 12px 32px rgba(6,32,51,.12); }
+.rs-root[data-theme="aero"] .rs-header,
+.rs-root[data-theme="aero"] .rs-card,
+.rs-root[data-theme="aero"] .rs-mini-player,
+.rs-root[data-theme="aero"] .rs-popover,
+.rs-root[data-theme="aero"] .rs-modal,
+.rs-root[data-theme="aero"] .rs-tools-panel {
+  background:rgba(255,255,255,.30);
+  -webkit-backdrop-filter:blur(18px) saturate(190%) brightness(1.08);
+  backdrop-filter:blur(18px) saturate(190%) brightness(1.08);
+  border-top:1px solid rgba(255,255,255,.84); border-left:1px solid rgba(255,255,255,.76);
+  border-right:1px solid rgba(255,255,255,.34); border-bottom:1px solid rgba(255,255,255,.28);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.92),inset 0 -8px 18px rgba(14,165,233,.12),0 10px 28px rgba(3,46,82,.18);
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .rs-root[data-theme="aero"] .rs-header,
+  .rs-root[data-theme="aero"] .rs-card,
+  .rs-root[data-theme="aero"] .rs-mini-player,
+  .rs-root[data-theme="aero"] .rs-popover,
+  .rs-root[data-theme="aero"] .rs-modal,
+  .rs-root[data-theme="aero"] .rs-tools-panel { background:rgba(244,251,255,.94); }
+}
+.rs-root[data-theme="aero"] .rs-frosted,
+.rs-root[data-theme="aero"] input,
+.rs-root[data-theme="aero"] select { background:rgba(255,255,255,.78) !important; color:#062033 !important; border-color:rgba(255,255,255,.9) !important; }
+.rs-root[data-theme="aero"] .rs-btn-primary {
+  background:linear-gradient(180deg,#38BDF8 0%,#0284C7 55%,#0369A1 100%);
+  border:1px solid rgba(255,255,255,.85);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.9),0 6px 16px rgba(2,132,199,.32);
+}
+
+.rs-root[data-theme="xp"][data-variant="classic"] {
+  --bg:#008080; --panel:#D4D0C8; --panel-2:#C0C0C0; --border:#808080; --text:#000000; --text-muted:#404040;
+  --accent:#000080; --accent-text:#FFFFFF; --danger:#800000; --success:#006400; --radius:0px; --radius-btn:0px;
+  --font-ui:Tahoma,Arial,sans-serif; --font-display:"Silkscreen",Tahoma,sans-serif; --font-mono:"JetBrains Mono",ui-monospace,monospace;
+  --r0:#C8F7C5; --rt0:#000; --r1:#FFF59D; --rt1:#000; --r2:#F8BBD0; --rt2:#000; --r3:#B3E5FC; --rt3:#000; --r4:#FFE0B2; --rt4:#000; --r5:#E1BEE7; --rt5:#000;
+  --header-bg:linear-gradient(90deg,#000080 0%,#1084D0 100%); --shadow:inset 1px 1px 0 #FFF,inset -1px -1px 0 #404040;
+}
+.rs-root[data-theme="xp"][data-variant="luna"] {
+  --bg:#3A6EA5; --panel:#ECE9D8; --panel-2:#DFDBC8; --border:#0054E3; --text:#000000; --text-muted:#404040;
+  --accent:#3C9F32; --accent-text:#FFFFFF; --danger:#D94426; --success:#3C9F32; --radius:6px; --radius-btn:3px;
+  --font-ui:Tahoma,Arial,sans-serif; --font-display:"Silkscreen",Tahoma,sans-serif; --font-mono:"JetBrains Mono",ui-monospace,monospace;
+  --r0:#C8F7C5; --rt0:#000; --r1:#FFF59D; --rt1:#000; --r2:#F8BBD0; --rt2:#000; --r3:#B3E5FC; --rt3:#000; --r4:#FFE0B2; --rt4:#000; --r5:#E1BEE7; --rt5:#000;
+  --header-bg:linear-gradient(180deg,#0058EE 0%,#3593FF 42%,#0054E3 100%); --shadow:0 2px 6px rgba(0,0,0,.28);
+}
+.rs-root[data-theme="xp"] .rs-header { color:#FFF; border-bottom:2px solid #003C9D; }
+.rs-root[data-theme="xp"] .rs-header .rs-btn { color:#000; background:#ECE9D8; border:1px solid #404040; }
+.rs-root[data-theme="xp"] .rs-frosted { background:#FFF; color:#000; }
+.rs-root[data-theme="xp"] .rs-mini-player { background:#245EDB; color:#FFF; }
+
+.rs-layer { position:relative; z-index:1; }
+.rs-header { position:fixed; top:0; left:0; right:0; z-index:30; background:var(--header-bg); border-bottom:1px solid var(--border); padding-top:var(--safe-top); transition:transform .2s ease; }
+.rs-header.hidden { transform:translateY(-100%); }
+.rs-h-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:nowrap; width:100%; max-width:1200px; margin:0 auto; height:50px; padding:0 10px; gap:8px; overflow:hidden; }
+.rs-h-left { display:flex; align-items:center; gap:6px; flex:1 1 auto; min-width:0; overflow:hidden; }
+.rs-h-title { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-display); font-weight:700; font-size:14px; cursor:pointer; }
+.rs-h-right { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+.rs-desktop-only { display:inline; }
+@media (max-width:480px) {
+  .rs-h-row { padding:0 6px; gap:4px; height:48px; }
+  .rs-h-left,.rs-h-right { gap:4px; }
+  .rs-h-title { font-size:13px; }
+  .rs-desktop-only { display:none; }
+  .rs-h-btn { padding:6px 7px !important; min-width:30px; }
+}
+.rs-tab-pill { position:fixed; top:var(--safe-top); left:50%; transform:translateX(-50%); z-index:31; background:var(--panel); color:var(--text); border:1px solid var(--border); border-top:none; border-radius:0 0 10px 10px; padding:2px 14px; font-size:11px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:var(--shadow); }
+.rs-main { padding:calc(var(--header-height) + 12px) 12px calc(92px + var(--safe-bottom)); max-width:1200px; margin:0 auto; scroll-margin-top:calc(var(--header-height) + 12px); }
+.rs-main.zen { padding-top:calc(52px + var(--safe-top)); max-width:820px; }
+.rs-card { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:12px; box-shadow:var(--shadow); }
+.rs-btn { display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:7px 11px; border-radius:var(--radius-btn); border:1px solid var(--border); background:var(--panel-2); color:var(--text); font-family:var(--font-ui); font-size:13px; font-weight:600; cursor:pointer; flex-shrink:0; white-space:nowrap; }
+.rs-btn-primary,.rs-btn-active { background:var(--accent); color:var(--accent-text); border-color:transparent; }
+.rs-btn-danger { background:transparent; color:var(--danger); border-color:var(--danger); }
+.rs-btn-sm { padding:4px 8px; font-size:12px; }
+.rs-btn:disabled { opacity:.42; cursor:not-allowed; }
+.rs-input,.rs-select { width:100%; padding:8px 10px; border-radius:var(--radius-btn); border:1px solid var(--border); background:var(--panel-2); color:var(--text); font-family:var(--font-ui); font-size:16px; }
+.rs-chip { display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:999px; border:1px solid var(--border); background:var(--panel-2); color:var(--text); font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; flex-shrink:0; }
+.rs-chip.active { background:var(--accent); color:var(--accent-text); border-color:transparent; }
+.rs-chip-add { display:inline-flex; align-items:center; gap:5px; padding:5px 11px; border-radius:999px; border:1.5px dashed var(--accent); background:transparent; color:var(--accent); font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; flex-shrink:0; }
+.rs-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:999px; background:var(--panel-2); border:1px solid var(--border); font-size:11px; font-weight:600; color:var(--text-muted); }
+
+.rs-studio-grid { display:grid; grid-template-columns:1fr 340px; gap:14px; align-items:start; }
+@media (max-width:900px) { .rs-studio-grid { grid-template-columns:1fr; } }
+.rs-tools-panel { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:12px; box-shadow:var(--shadow); position:sticky; top:calc(var(--header-height) + 12px); max-height:calc(100dvh - var(--header-height) - 96px); overflow-y:auto; }
+@media (max-width:900px) { .rs-tools-panel { position:fixed; left:0; right:0; bottom:0; top:auto; z-index:50; border-radius:18px 18px 0 0; max-height:78dvh; padding-bottom:calc(18px + var(--safe-bottom)); } }
+.rs-backdrop { position:fixed; inset:0; z-index:45; background:rgba(0,0,0,.48); }
+.rs-modal-wrap { position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; padding:14px; background:rgba(0,0,0,.58); }
+.rs-modal { width:100%; max-width:520px; max-height:88dvh; overflow-y:auto; background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:var(--radius); padding:16px; box-shadow:var(--shadow); }
+.rs-modal-wide { max-width:860px; }
+.rs-popover { position:fixed; top:calc(var(--header-height) + 4px); right:10px; z-index:60; min-width:230px; max-width:calc(100vw - 20px); max-height:75dvh; overflow-y:auto; background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:var(--radius); padding:6px; box-shadow:var(--shadow); }
+.rs-pop-item { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 10px; border:none; background:transparent; color:var(--text); font-family:var(--font-ui); font-size:13px; border-radius:6px; cursor:pointer; text-align:left; }
+.rs-pop-item:hover { background:var(--panel-2); }
+
+.rs-line-row { display:flex; align-items:center; gap:6px; padding:3px 4px; transition:opacity .18s ease; }
+.rs-line-row.b4 { border-bottom:1px dashed var(--border); margin-bottom:6px; padding-bottom:8px; }
+.rs-line-row.dimmed { opacity:.32; }
+.rs-line-input { width:100%; border:none; outline:none; background:transparent; color:var(--text); font-family:var(--font-mono); font-size:16px; line-height:1.5; padding:4px 6px; border-radius:4px; }
+.rs-syl { min-width:30px; text-align:center; font-size:11px; font-family:var(--font-mono); padding:2px 4px; border-radius:6px; border:1px solid var(--border); background:var(--panel-2); color:var(--text-muted); cursor:pointer; user-select:none; flex-shrink:0; }
+.rs-syl.ok { color:var(--success); border-color:var(--success); }
+.rs-syl.warn { color:#F59E0B; border-color:#F59E0B; }
+.rs-syl.bad { color:var(--danger); border-color:var(--danger); }
+
+.rs-zen-bar { position:fixed; top:var(--safe-top); left:50%; transform:translateX(-50%); z-index:45; display:flex; align-items:center; gap:6px; padding:6px 10px; margin-top:6px; border-radius:999px; background:var(--panel); border:1px solid var(--border); box-shadow:var(--shadow); }
+.rs-flow-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:6px; }
+@media (max-width:640px) { .rs-flow-grid { grid-template-columns:1fr 1fr; } }
+.rs-flow-cell { display:flex; flex-direction:column; gap:3px; padding:5px; border-radius:6px; border:1px solid var(--border); background:var(--panel-2); }
+.rs-flow-cell.snare { border-color:var(--accent); }
+.rs-flow-cell.active-beat { outline:2px solid var(--accent); }
+.rs-compare-row { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:start; padding:8px; border-radius:8px; border:1px solid var(--border); background:var(--panel-2); }
+@media (max-width:640px) { .rs-compare-row { grid-template-columns:1fr; } }
+
+.rs-mini-player { position:fixed; left:10px; right:10px; bottom:calc(10px + var(--safe-bottom)); z-index:35; max-width:600px; margin:0 auto; display:flex; align-items:center; gap:8px; padding:8px 12px; border-radius:14px; background:var(--panel); border:1px solid var(--border); box-shadow:var(--shadow); }
+.rs-dot { width:8px; height:8px; border-radius:50%; background:var(--text-muted); transition:transform .08s; flex-shrink:0; }
+.rs-dot.on { background:var(--accent); transform:scale(1.4); }
+.rs-toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(68px + var(--safe-bottom)); z-index:95; padding:8px 16px; border-radius:999px; background:var(--text); color:var(--bg); font-size:13px; font-weight:700; box-shadow:0 8px 24px rgba(0,0,0,.35); pointer-events:none; white-space:nowrap; }
+@media print { body * { visibility:hidden; } .rs-print, .rs-print * { visibility:visible; } .rs-print { position:fixed; inset:0; background:#fff !important; color:#000 !important; padding:24px; } }
+`;
+
+/* ============================================================================
+ * ICÔNES SVG INLINE LÉGÈRES
+ * ============================================================================ */
+const Ico = ({ n, s = 16 }) => {
+  const p = { width: s, height: s, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { flexShrink: 0, display: 'block' } };
+  const map = {
+    back: <polyline points="15 18 9 12 15 6" />,
+    play: <polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none" />,
+    pause: <><rect x="6" y="4" width="4" height="16" fill="currentColor" stroke="none" /><rect x="14" y="4" width="4" height="16" fill="currentColor" stroke="none" /></>,
+    more: <><circle cx="5" cy="12" r="2" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="2" fill="currentColor" stroke="none" /></>,
+    tools: <><line x1="4" y1="6" x2="20" y2="6" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="18" x2="20" y2="18" /><circle cx="8" cy="6" r="2" fill="currentColor" /><circle cx="16" cy="12" r="2" fill="currentColor" /></>,
+    palette: <><circle cx="12" cy="12" r="9" /><circle cx="9" cy="10" r="1.2" fill="currentColor" /><circle cx="14" cy="9" r="1.2" fill="currentColor" /><circle cx="15" cy="14" r="1.2" fill="currentColor" /></>,
+    plus: <><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>,
+    folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+    search: <><circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.5" y2="16.5" /></>,
+    trash: <><polyline points="3 6 5 6 21 6" /><path d="M8 6V4h8v2M19 6l-1 14H6L5 6" /></>,
+    undo: <><polyline points="9 14 4 9 9 4" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></>,
+    redo: <><polyline points="15 14 20 9 15 4" /><path d="M4 20v-7a4 4 0 0 1 4-4h12" /></>,
+    mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" /></>,
+    close: <><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></>,
+    up: <polyline points="18 15 12 9 6 15" />,
+    down: <polyline points="6 9 12 15 18 9" />,
+    dl: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></>,
+    edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
+    music: <><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></>,
+    bulb: <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z" />,
+    zap: <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />,
+    book: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></>,
+  };
+  return <svg {...p}>{map[n] || null}</svg>;
+};
+
+/* ============================================================================
+ * ERROR BOUNDARY RACINE ANTI-ÉCRAN GRIS
+ * ============================================================================ */
+class ErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  exportBackup = () => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY) || '{}';
+      downloadText(`rap-studio-secours-${new Date().toISOString().slice(0, 10)}.json`, raw, 'application/json');
+    } catch {}
+  };
+  reset = () => { try { localStorage.removeItem(STORAGE_KEY); } catch {} window.location.reload(); };
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div style={{ minHeight: '100dvh', background: '#0E0F12', color: '#F0F2F5', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, fontFamily: 'system-ui,sans-serif' }}>
+        <div style={{ maxWidth: 440, width: '100%', background: '#17191E', border: '1px solid #262932', borderRadius: 14, padding: 20 }}>
+          <h2 style={{ margin: '0 0 8px' }}>Erreur d’exécution détectée</h2>
+          <pre style={{ background: '#0E0F12', color: '#FCA5A5', padding: 10, borderRadius: 8, fontSize: 12, overflowX: 'auto' }}>
+            {String(this.state.error?.message || this.state.error)}
+          </pre>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+            <button type="button" onClick={this.exportBackup} style={{ padding: '8px 12px', borderRadius: 8, border: 'none', background: '#38BDF8', color: '#06141F', fontWeight: 700, cursor: 'pointer' }}>Exporter secours .json</button>
+            <button type="button" onClick={this.reset} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #FCA5A5', background: 'transparent', color: '#FCA5A5', fontWeight: 600, cursor: 'pointer' }}>Réinitialiser les données</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}
+
+export default function RapStudioApp() {
+  return <ErrorBoundary><RapStudioCore /></ErrorBoundary>;
+}
+
+/* ============================================================================
+ * SOUS-COMPOSANTS MODAUX & PARTAGÉS
+ * ============================================================================ */
+function ConfirmModal({ title, message, confirmLabel = 'Confirmer', danger = false, onConfirm, onCancel }) {
+  return (
+    <div className="rs-modal-wrap" style={{ zIndex: 85 }} onClick={onCancel}>
+      <div className="rs-modal" style={{ maxWidth: 400 }} onClick={(e) => e.stopPropagation()}>
+        <h3 style={{ margin: '0 0 8px', fontFamily: 'var(--font-display)' }}>{title}</h3>
+        <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.5 }}>{message}</p>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="rs-btn" onClick={onCancel}>Annuler</button>
+          <button type="button" className={`rs-btn ${danger ? '' : 'rs-btn-primary'}`}
+            style={danger ? { background: 'var(--danger)', color: '#FFF', borderColor: 'transparent' } : undefined}
+            onClick={onConfirm}>{confirmLabel}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FolderModal({ initial, onSave, onClose }) {
+  const [name, setName] = useState(initial?.name || '');
+  const [kind, setKind] = useState(initial?.kind || 'ep');
+  const [note, setNote] = useState(initial?.note || '');
+  return (
+    <div className="rs-modal-wrap" onClick={onClose}>
+      <div className="rs-modal" onClick={(e) => e.stopPropagation()}>
+        <h3 style={{ margin: '0 0 12px' }}>{initial ? 'Modifier le dossier' : 'Nouveau dossier / EP'}</h3>
+        <form onSubmit={(e) => { e.preventDefault(); onSave({ id: initial?.id, name, kind, note }); }} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <input className="rs-input" placeholder="Nom du projet / EP / Album…" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+          <select className="rs-select" value={kind} onChange={(e) => setKind(e.target.value)}>
+            {FOLDER_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+          <input className="rs-input" placeholder="Note courte (optionnel)…" value={note} onChange={(e) => setNote(e.target.value)} />
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button type="button" className="rs-btn" onClick={onClose}>Annuler</button>
+            <button type="submit" className="rs-btn rs-btn-primary">Enregistrer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* Module Rimes partagé avec filtre par nombre de syllabes & tri */
+function RhymesModule({ customRhymes, onAdd, onDel, onInsert }) {
+  const [q, setQ] = useState('');
+  const [reg, setReg] = useState('Tous');
+  const [sylFilter, setSylFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('rel');
+  const [newW, setNewW] = useState('');
+  const [newTag, setNewTag] = useState('Général');
+  const [cheat, setCheat] = useState(false);
+
+  const list = useMemo(() => {
+    const custom = (customRhymes || []).map((c) => ({ ...c, end: pKey(c.word), syl: countSyllables(c.word), isCustom: true }));
+    const all = [...custom, ...RHYME_ENTRIES];
+    const ql = q.trim().toLowerCase(), qk = ql ? pKey(ql) : '';
+    const filtered = all.filter((e) => {
+      if (reg !== 'Tous' && e.register !== reg) return false;
+      if (sylFilter === '1' && e.syl !== 1) return false;
+      if (sylFilter === '2' && e.syl !== 2) return false;
+      if (sylFilter === '3' && e.syl !== 3) return false;
+      if (sylFilter === '4+' && e.syl < 4) return false;
+      if (ql && !e.word.toLowerCase().includes(ql) && e.end !== qk) return false;
+      return true;
+    });
+    if (sortBy === 'asc') filtered.sort((a, b) => a.syl - b.syl || a.word.localeCompare(b.word));
+    else if (sortBy === 'desc') filtered.sort((a, b) => b.syl - a.syl || a.word.localeCompare(b.word));
+    return filtered;
+  }, [customRhymes, q, reg, sylFilter, sortBy]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <input className="rs-input rs-frosted" placeholder="Chercher un mot ou une rime…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div style={{ display: 'flex', gap: 5, overflowX: 'auto', paddingBottom: 2 }}>
+        {['Tous', ...RHYME_REGISTERS].map((r) => (
+          <button key={r} type="button" className={`rs-chip ${reg === r ? 'active' : ''}`} onClick={() => setReg(r)}>{r}</button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>
+        {[['all', 'Toutes'], ['1', '1'], ['2', '2'], ['3', '3'], ['4+', '4+']].map(([k, l]) => (
+          <button key={k} type="button" className={`rs-chip ${sylFilter === k ? 'active' : ''}`} style={{ padding: '3px 8px', fontSize: 11 }} onClick={() => setSylFilter(k)}>{l}</button>
+        ))}
+        <select className="rs-select" style={{ width: 'auto', padding: '3px 6px', fontSize: 11, marginLeft: 'auto' }} value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+          <option value="rel">Pertinence</option>
+          <option value="asc">Court → Long</option>
+          <option value="desc">Long → Court</option>
+        </select>
+        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{list.length}</span>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, maxHeight: 220, overflowY: 'auto' }}>
+        {list.slice(0, 120).map((e, i) => (
+          <button key={e.id || `${e.word}_${i}`} type="button" className="rs-chip rs-frosted" onClick={() => onInsert ? onInsert(e.word) : copyText(e.word)}>
+            <span>{e.word}</span>
+            <span style={{ fontSize: 10, opacity: 0.65 }}>{e.syl}s</span>
+            {e.isCustom && <span style={{ color: 'var(--danger)', marginLeft: 2 }} onClick={(ev) => { ev.stopPropagation(); onDel(e.id); }}>×</span>}
+          </button>
+        ))}
+        {!list.length && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Aucun mot trouvé.</span>}
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); if (!newW.trim()) return; onAdd({ id: uid('rh'), word: newW.trim(), register: newTag }); setNewW(''); }} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <input className="rs-input" style={{ flex: '1 1 120px' }} placeholder="Ajouter à ma banque…" value={newW} onChange={(e) => setNewW(e.target.value)} />
+        <select className="rs-select" style={{ width: 'auto' }} value={newTag} onChange={(e) => setNewTag(e.target.value)}>
+          {RHYME_REGISTERS.map((r) => <option key={r} value={r}>{r}</option>)}
+        </select>
+        <button type="submit" className="rs-btn rs-btn-primary rs-btn-sm">Ajouter</button>
+      </form>
+      <button type="button" className="rs-btn rs-btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setCheat((v) => !v)}>
+        {cheat ? 'Masquer l’antisèche' : 'Antisèche schémas'}
+      </button>
+      {cheat && (
+        <div className="rs-card rs-frosted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+          <div><strong>AABB</strong> plates · <strong>ABAB</strong> croisées · <strong>ABBA</strong> embrassées</div>
+          <div><strong>Internes</strong> milieu + fin · <strong>Multi</strong> 2–3 syllabes</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* Modale Comparateur A | B avec rapatriement ligne par ligne */
+function CompareABModal({ section, countAdlibs, onApply, onCopyAB, onClose }) {
+  const maxLen = Math.max(section.variants.A.length, section.variants.B.length);
+  const rows = Array.from({ length: maxLen }, (_, i) => ({
+    a: section.variants.A[i] || { id: `tmp_a_${i}`, text: '', sylOffset: 0 },
+    b: section.variants.B[i] || { id: `tmp_b_${i}`, text: '', sylOffset: 0 },
+  }));
+  return (
+    <div className="rs-modal-wrap" onClick={onClose}>
+      <div className="rs-modal rs-modal-wide" onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+          <h3 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>Comparer A | B — {section.type}</h3>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" className="rs-btn rs-btn-sm" onClick={onCopyAB}>Copier A → B</button>
+            <button type="button" className="rs-btn rs-btn-sm" onClick={onClose}><Ico n="close" s={14} /></button>
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {rows.map((r, i) => {
+            const same = r.a.text.trim() === r.b.text.trim();
+            return (
+              <div key={i} className="rs-compare-row" style={{ borderColor: same ? 'var(--border)' : 'var(--accent)' }}>
+                <div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)', marginBottom: 3 }}>L{i + 1} · Variante A ({countSyllables(r.a.text, countAdlibs)}s)</div>
+                  <input className="rs-input rs-frosted" value={r.a.text} style={{ fontSize: 14, padding: '5px 8px' }}
+                    onChange={(e) => onApply('edit', 'A', i, e.target.value)} />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, justifyContent: 'center' }}>
+                  <button type="button" className="rs-btn rs-btn-sm" title="Envoyer B vers A" onClick={() => onApply('replace', 'A', i, r.b.text)}>B → A</button>
+                  <button type="button" className="rs-btn rs-btn-sm" title="Envoyer A vers B" onClick={() => onApply('replace', 'B', i, r.a.text)}>A → B</button>
+                </div>
+                <div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)', marginBottom: 3 }}>L{i + 1} · Variante B ({countSyllables(r.b.text, countAdlibs)}s)</div>
+                  <input className="rs-input rs-frosted" value={r.b.text} style={{ fontSize: 14, padding: '5px 8px' }}
+                    onChange={(e) => onApply('edit', 'B', i, e.target.value)} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
+          <button type="button" className="rs-btn rs-btn-sm" onClick={() => onApply('addLine', 'A')}>+ Ligne A</button>
+          <button type="button" className="rs-btn rs-btn-sm" onClick={() => onApply('addLine', 'B')}>+ Ligne B</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* Modale Carnet du son : Intention, Snapshots nommés, Checklist */
+function CarnetModal({ project, onUpdate, onSaveSnapshot, onRestoreSnapshot, onDeleteSnapshot, onClose }) {
+  const [tab, setTab] = useState('intent');
+  const [snapName, setSnapName] = useState('');
+  const [newCk, setNewCk] = useState('');
+  const intent = project.intent || { coreIdea: '', images: ['', '', ''], energy: '', mood: '', note: '', showInSheet: true };
+  const snaps = project.snapshots || [];
+  const ck = project.checklist || [];
+
+  return (
+    <div className="rs-modal-wrap" onClick={onClose}>
+      <div className="rs-modal" onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <h3 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>Carnet du son</h3>
+          <button type="button" className="rs-btn rs-btn-sm" onClick={onClose}><Ico n="close" s={14} /></button>
+        </div>
+        <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+          <button type="button" className={`rs-chip ${tab === 'intent' ? 'active' : ''}`} onClick={() => setTab('intent')}>Intention</button>
+          <button type="button" className={`rs-chip ${tab === 'snaps' ? 'active' : ''}`} onClick={() => setTab('snaps')}>Snapshots ({snaps.length}/15)</button>
+          <button type="button" className={`rs-chip ${tab === 'check' ? 'active' : ''}`} onClick={() => setTab('check')}>Checklist</button>
+        </div>
+
+        {tab === 'intent' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <input className="rs-input" placeholder="Idée centrale (1 phrase)…" value={intent.coreIdea} onChange={(e) => onUpdate((p) => { p.intent = { ...intent, coreIdea: e.target.value }; return p; })} />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+              {[0, 1, 2].map((i) => (
+                <input key={i} className="rs-input" style={{ fontSize: 13 }} placeholder={`Image ${i + 1}`} value={intent.images?.[i] || ''}
+                  onChange={(e) => onUpdate((p) => { const im = [...(intent.images || ['', '', ''])]; im[i] = e.target.value; p.intent = { ...intent, images: im }; return p; })} />
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+              {ENERGY_OPTIONS.map((en) => (
+                <button key={en} type="button" className={`rs-chip ${intent.energy === en ? 'active' : ''}`}
+                  onClick={() => onUpdate((p) => { p.intent = { ...intent, energy: intent.energy === en ? '' : en }; return p; })}>{en}</button>
+              ))}
+            </div>
+            <input className="rs-input" placeholder="Note libre courte…" value={intent.note} onChange={(e) => onUpdate((p) => { p.intent = { ...intent, note: e.target.value }; return p; })} />
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+              <input type="checkbox" checked={intent.showInSheet !== false} onChange={(e) => onUpdate((p) => { p.intent = { ...intent, showInSheet: e.target.checked }; return p; })} />
+              Inclure dans la Fiche studio (N&B)
+            </label>
+          </div>
+        )}
+
+        {tab === 'snaps' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <form onSubmit={(e) => { e.preventDefault(); onSaveSnapshot(snapName.trim()); setSnapName(''); }} style={{ display: 'flex', gap: 6 }}>
+              <input className="rs-input" placeholder="Nom (ex: V1 refrain calme)…" value={snapName} onChange={(e) => setSnapName(e.target.value)} />
+              <button type="submit" className="rs-btn rs-btn-primary rs-btn-sm" disabled={snaps.length >= 15}>Sauver</button>
+            </form>
+            {snaps.length >= 15 && <div style={{ fontSize: 11, color: 'var(--danger)' }}>Limite de 15 snapshots atteinte.</div>}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 240, overflowY: 'auto' }}>
+              {snaps.map((sn) => (
+                <div key={sn.id} style={{ padding: 8, borderRadius: 8, background: 'var(--panel-2)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>{sn.name}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{new Date(sn.createdAt).toLocaleDateString('fr-FR')} · {sn.bpm} BPM</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button type="button" className="rs-btn rs-btn-sm" onClick={() => onRestoreSnapshot(sn)}>Restaurer</button>
+                    <button type="button" className="rs-btn rs-btn-sm rs-btn-danger" onClick={() => onDeleteSnapshot(sn)}><Ico n="trash" s={12} /></button>
+                  </div>
+                </div>
+              ))}
+              {!snaps.length && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Aucun snapshot enregistré.</div>}
+            </div>
+          </div>
+        )}
+
+        {tab === 'check' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {ck.map((item, idx) => (
+              <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 8, background: 'var(--panel-2)' }}>
+                <input type="checkbox" checked={!!item.done} onChange={(e) => onUpdate((p) => { p.checklist[idx].done = e.target.checked; return p; })} />
+                <span style={{ flex: 1, fontSize: 13, textDecoration: item.done ? 'line-through' : 'none', opacity: item.done ? 0.6 : 1 }}>{item.label}</span>
+                {ck.length > 1 && <button type="button" className="rs-btn rs-btn-sm rs-btn-danger" onClick={() => onUpdate((p) => { p.checklist.splice(idx, 1); return p; })}>×</button>}
+              </div>
+            ))}
+            <form onSubmit={(e) => { e.preventDefault(); if (!newCk.trim() || ck.length >= 12) return; onUpdate((p) => { p.checklist.push({ id: uid('ck'), label: newCk.trim(), done: false }); return p; }); setNewCk(''); }} style={{ display: 'flex', gap: 6 }}>
+              <input className="rs-input" placeholder="Ajouter une étape…" value={newCk} onChange={(e) => setNewCk(e.target.value)} />
+              <button type="submit" className="rs-btn rs-btn-primary rs-btn-sm" disabled={ck.length >= 12}>+</button>
+            </form>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* Courbe BPM & ambiances dans les dossiers EP/Album (SVG inline pur) */
+function TracklistDynamics({ tracks, onOpen, onSetEnergy }) {
+  const [open, setOpen] = useState(true);
+  if (tracks.length < 2) {
+    return (
+      <div className="rs-card" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+        Dynamique de la tracklist : ajoute au moins 2 pistes dans ce dossier pour voir la courbe BPM.
+      </div>
+    );
+  }
+  const bpms = tracks.map((p) => p.bpm || 92);
+  const minB = Math.min(...bpms), maxB = Math.max(...bpms);
+  const sameStretch = tracks.some((_, i) => i >= 2 && Math.abs(bpms[i] - bpms[i - 1]) <= 5 && Math.abs(bpms[i - 1] - bpms[i - 2]) <= 5);
+  return (
+    <div className="rs-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }} onClick={() => setOpen((v) => !v)}>
+        <span style={{ fontWeight: 700, fontSize: 13 }}>Dynamique de la tracklist ({minB} → {maxB} BPM)</span>
+        <span className="rs-badge">{open ? 'Masquer' : 'Afficher'}</span>
+      </div>
+      {open && (
+        <>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 86, paddingTop: 12, borderBottom: '1px solid var(--border)', overflowX: 'auto' }}>
+            {tracks.map((p, i) => {
+              const hPct = Math.max(20, Math.round(((p.bpm - 50) / 150) * 100));
+              return (
+                <div key={p.id} style={{ flex: '1 0 54px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, cursor: 'pointer' }} onClick={() => onOpen(p.id)}>
+                  <span style={{ fontSize: 10, fontFamily: 'var(--font-mono)' }}>{p.bpm}</span>
+                  <div style={{ width: '100%', maxWidth: 34, height: `${hPct * 0.55}px`, background: 'var(--accent)', borderRadius: '6px 6px 0 0', opacity: 0.85 }} />
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
+            {tracks.map((p, i) => (
+              <div key={p.id} style={{ flex: '1 0 54px', textAlign: 'center', fontSize: 10 }}>
+                <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(i + 1).padStart(2, '0')}. {p.title}</div>
+                <select className="rs-select" style={{ fontSize: 9, padding: '2px', marginTop: 2 }} value={p.intent?.energy || ''} onChange={(e) => onSetEnergy(p.id, e.target.value)}>
+                  <option value="">Ambiance</option>
+                  {ENERGY_OPTIONS.map((en) => <option key={en} value={en}>{en}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
+          {sameStretch && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Repère : 3 pistes consécutives ont un tempo proche (±5 BPM).</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
+const THEME_CARDS = [
+  { id: 'nocturne', label: 'Nocturne', bg: '#0E0F12', bar: '#17191E', accent: '#38BDF8', r: 6 },
+  { id: 'carnet', label: 'Carnet Brut', bg: '#ECE8DF', bar: '#2B2825', accent: '#E63946', r: 2 },
+  { id: 'y2k', label: 'Terminal Y2K', bg: '#07080B', bar: '#0D1017', accent: '#A3FF12', r: 2 },
+  { id: 'aero', label: 'Liquid Glass', bg: 'linear-gradient(135deg,#0A6EC2,#14B8A6)', bar: 'rgba(255,255,255,.55)', accent: '#6EE7B7', r: 10 },
+  { id: 'xp', label: 'Windows XP', bg: '#ECE9D8', bar: 'linear-gradient(90deg,#0058EE,#3593FF)', accent: '#3C9F32', r: 3, full: true },
+];
+
+function AppearanceMenu({ ui, onChange, onClose, onExport, onImport }) {
+  const fileRef = useRef(null);
+  return (
+    <div className="rs-modal-wrap" onClick={onClose}>
+      <div className="rs-modal" onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <h3 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>Apparence & Sauvegarde</h3>
+          <button type="button" className="rs-btn rs-btn-sm" onClick={onClose}><Ico n="close" s={15} /></button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+          {THEME_CARDS.map((t) => (
+            <button key={t.id} type="button" onClick={() => onChange({ theme: t.id })}
+              style={{ gridColumn: t.full ? '1 / -1' : 'auto', padding: 8, borderRadius: 'var(--radius-btn)', border: ui.theme === t.id ? '2px solid var(--accent)' : '1px solid var(--border)', background: 'var(--panel-2)', color: 'var(--text)', cursor: 'pointer', textAlign: 'left' }}>
+              <div style={{ height: 32, borderRadius: t.r, background: t.bg, border: '1px solid rgba(128,128,128,.35)', overflow: 'hidden', position: 'relative', marginBottom: 5 }}>
+                <div style={{ height: 9, background: t.bar }} />
+                <div style={{ position: 'absolute', right: 6, bottom: 6, width: 10, height: 10, borderRadius: 99, background: t.accent }} />
+              </div>
+              <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
+                <span>{t.label}</span>{ui.theme === t.id && <span style={{ color: 'var(--accent)' }}>✓</span>}
+              </div>
+            </button>
+          ))}
+        </div>
+        {ui.theme === 'carnet' && (
+          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            <button type="button" className={`rs-btn rs-btn-sm ${ui.carnetVariant === 'papier' ? 'rs-btn-active' : ''}`} style={{ flex: 1 }} onClick={() => onChange({ carnetVariant: 'papier' })}>Papier</button>
+            <button type="button" className={`rs-btn rs-btn-sm ${ui.carnetVariant === 'encre' ? 'rs-btn-active' : ''}`} style={{ flex: 1 }} onClick={() => onChange({ carnetVariant: 'encre' })}>Encre</button>
+          </div>
+        )}
+        {ui.theme === 'y2k' && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, marginBottom: 12, cursor: 'pointer' }}>
+            <input type="checkbox" checked={!!ui.y2kScanlines} onChange={(e) => onChange({ y2kScanlines: e.target.checked })} /> Scanlines CRT
+          </label>
+        )}
+        {ui.theme === 'xp' && (
+          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            <button type="button" className={`rs-btn rs-btn-sm ${ui.xpVariant === 'classic' ? 'rs-btn-active' : ''}`} style={{ flex: 1 }} onClick={() => onChange({ xpVariant: 'classic' })}>Classique Gris</button>
+            <button type="button" className={`rs-btn rs-btn-sm ${ui.xpVariant === 'luna' ? 'rs-btn-active' : ''}`} style={{ flex: 1 }} onClick={() => onChange({ xpVariant: 'luna' })}>Luna Bleu</button>
+          </div>
+        )}
+        <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 0' }} />
+        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Sauvegarde .json (V4)</div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="rs-btn rs-btn-primary rs-btn-sm" onClick={onExport}><Ico n="dl" s={14} /> Exporter .json</button>
+          <button type="button" className="rs-btn rs-btn-sm" onClick={() => fileRef.current?.click()}>Importer .json</button>
+          <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ''; }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TakeRow({ take, onFav, onDel }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (!take.blob) return;
+    const u = URL.createObjectURL(take.blob);
+    setUrl(u);
+    return () => { try { URL.revokeObjectURL(u); } catch {} };
+  }, [take.blob]);
+  return (
+    <div style={{ padding: 8, borderRadius: 8, background: 'var(--panel-2)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+        <span style={{ fontSize: 12, fontWeight: 700 }}>{take.label} · {take.tag}</span>
+        <div style={{ display: 'flex', gap: 4 }}>
+          <button type="button" className={`rs-btn rs-btn-sm ${take.fav ? 'rs-btn-active' : ''}`} onClick={onFav}>★</button>
+          <button type="button" className="rs-btn rs-btn-sm rs-btn-danger" onClick={onDel}><Ico n="trash" s={12} /></button>
+        </div>
+      </div>
+      {url && <audio controls src={url} style={{ width: '100%', height: 32 }} />}
+    </div>
+  );
+}
+
+function IdeaForm({ onAdd }) {
+  const [text, setText] = useState('');
+  const [tag, setTag] = useState('Punchline');
+  return (
+    <form className="rs-card" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; onAdd(text.trim(), tag); setText(''); }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <input className="rs-input" style={{ flex: '1 1 180px' }} placeholder="Noter une punchline ou une idée…" value={text} onChange={(e) => setText(e.target.value)} />
+      <select className="rs-select" style={{ width: 'auto' }} value={tag} onChange={(e) => setTag(e.target.value)}>
+        {IDEA_TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
+      </select>
+      <button type="submit" className="rs-btn rs-btn-primary">Ajouter</button>
+    </form>
+  );
+}
+
+/* ============================================================================
+ * CŒUR DE L'APPLICATION RAP STUDIO V4
+ * ============================================================================ */
+function RapStudioCore() {
+  const [state, setState] = useState(loadState);
+  const [view, setView] = useState('hub');
+  const [savedLabel, setSavedLabel] = useState('Sauvegardé');
+  const [showAppearance, setShowAppearance] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [showTools, setShowTools] = useState(false);
+  const [toolsTab, setToolsTab] = useState('rhymes');
+  const [showBalance, setShowBalance] = useState(false);
+  const [showScene, setShowScene] = useState(false);
+  const [sceneSize, setSceneSize] = useState(22);
+  const [printMode, setPrintMode] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
+  const [focusFamily, setFocusFamily] = useState(null);
+  const [gridOpenIds, setGridOpenIds] = useState({});
+  const [compareSecId, setCompareSecId] = useState(null);
+  const [showCarnet, setShowCarnet] = useState(false);
+  const [showIntentBanner, setShowIntentBanner] = useState(false);
+
+  const [globalQ, setGlobalQ] = useState('');
+  const [folderFilter, setFolderFilter] = useState('all');
+  const [folderModal, setFolderModal] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
+  const [importPreview, setImportPreview] = useState(null);
+  const [toast, setToast] = useState('');
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const [editTitle, setEditTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
+  const [activeLine, setActiveLine] = useState(null);
+  const [projIdeaDraft, setProjIdeaDraft] = useState('');
+  const [history, setHistory] = useState({});
+
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentStep, setCurrentStep] = useState(0);
+  const [beatPulse, setBeatPulse] = useState(false);
+  const [takes, setTakes] = useState([]);
+  const [takesFilter, setTakesFilter] = useState('all');
+  const [takeTag, setTakeTag] = useState('Libre');
+  const [isRec, setIsRec] = useState(false);
+  const [recCount, setRecCount] = useState(0);
+  const [recAuto, setRecAuto] = useState('auto');
+  const [storageInfo, setStorageInfo] = useState(null);
+  const [instruUrl, setInstruUrl] = useState('');
+
+  const [chTab, setChTab] = useState('free');
+  const [chReg, setChReg] = useState('Général');
+  const [exFocus, setExFocus] = useState('Tous');
+  const [challenge, setChallenge] = useState({ theme: CHALLENGE_THEMES['Général'][0], rule: CHALLENGE_RULES[0], words: ['nuit', 'miroir', 'flamme'] });
+  const [chSec, setChSec] = useState(120);
+  const [chRun, setChRun] = useState(false);
+  const [recycled, setRecycled] = useState([]);
+  const [excludePinned, setExcludePinned] = useState(true);
+
+  const headerRef = useRef(null);
+  const lastYRef = useRef(0);
+  const toastRef = useRef(null);
+  const audioCtxRef = useRef(null);
+  const seqTimerRef = useRef(null);
+  const stepRef = useRef(0);
+  const tapRef = useRef([]);
+  const mrRef = useRef(null);
+  const chunksRef = useRef([]);
+  const streamRef = useRef(null);
+  const countRef = useRef(null);
+  const recStartedBeatRef = useRef(false);
+
+  const activeProject = useMemo(
+    () => state.projects.find((p) => p.id === state.activeProjectId) || state.projects[0],
+    [state.projects, state.activeProjectId]
+  );
+
+  const showToast = useCallback((msg) => {
+    setToast(msg);
+    if (toastRef.current) clearTimeout(toastRef.current);
+    toastRef.current = setTimeout(() => setToast(''), 2400);
+  }, []);
+
+  /* Google Fonts non bloquantes */
+  useEffect(() => {
+    try {
+      const id = 'rs-fonts-v4';
+      if (!document.getElementById(id)) {
+        const l = document.createElement('link');
+        l.id = id; l.rel = 'stylesheet';
+        l.href = 'https://fonts.googleapis.com/css2?family=Archivo+Black&family=IBM+Plex+Mono:wght@400;600;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap';
+        document.head.appendChild(l);
+      }
+    } catch {}
+  }, []);
+
+  /* Touche Échap : ferme Zen / focus / modales */
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (confirmState) setConfirmState(null);
+        else if (compareSecId) setCompareSecId(null);
+        else if (showCarnet) setShowCarnet(false);
+        else if (showMore) setShowMore(false);
+        else if (focusFamily) setFocusFamily(null);
+        else if (zenMode) setZenMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [confirmState, compareSecId, showCarnet, showMore, focusFamily, zenMode]);
+
+  /* Sauvegarde locale débouncée */
+  useEffect(() => {
+    setSavedLabel('Enregistrement…');
+    const t = setTimeout(() => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, schemaVersion: SCHEMA_VERSION })); setSavedLabel('Sauvegardé'); }
+      catch { setSavedLabel('Hors quota'); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [state]);
+
+  /* ResizeObserver --header-height */
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const apply = () => {
+      const h = el.getBoundingClientRect().height || 50;
+      document.documentElement.style.setProperty('--header-height', `${Math.ceil(h)}px`);
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    window.addEventListener('orientationchange', apply);
+    return () => { ro.disconnect(); window.removeEventListener('orientationchange', apply); };
+  }, [view, zenMode, state.ui.theme, state.ui.carnetVariant, state.ui.xpVariant]);
+
+  /* Auto-masquage header au scroll iOS */
+  useEffect(() => {
+    if (view !== 'studio' || zenMode) { setHeaderHidden(false); return; }
+    const onScroll = () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      if (y <= 4) { setHeaderHidden(false); lastYRef.current = y; return; }
+      if (y >= maxY - 4) return;
+      const d = y - lastYRef.current;
+      if (d > 14) { setHeaderHidden(true); lastYRef.current = y; }
+      else if (d < -20) { setHeaderHidden(false); lastYRef.current = y; }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [view, zenMode]);
+
+  const refreshTakes = useCallback(async () => {
+    if (!activeProject) return;
+    setTakes(await idbGetTakes(activeProject.id));
+    try {
+      if (navigator.storage?.estimate) {
+        const est = await navigator.storage.estimate();
+        setStorageInfo({ used: est.usage || 0, quota: est.quota || 0 });
+      }
+    } catch {}
+  }, [activeProject]);
+
+  useEffect(() => {
+    refreshTakes();
+    let oldUrl = '';
+    if (activeProject) {
+      idbGetInstru(activeProject.id).then((rec) => {
+        if (rec?.blob) { oldUrl = URL.createObjectURL(rec.blob); setInstruUrl(oldUrl); }
+        else setInstruUrl('');
+      });
+    }
+    return () => { if (oldUrl) { try { URL.revokeObjectURL(oldUrl); } catch {} } };
+  }, [activeProject?.id, refreshTakes]);
+
+  useEffect(() => {
+    if (!chRun) return;
+    const t = setInterval(() => {
+      setChSec((s) => {
+        if (s <= 1) { setChRun(false); playBeep(880, 0.25); return 0; }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [chRun]);
+
+  useEffect(() => () => {
+    if (seqTimerRef.current) clearTimeout(seqTimerRef.current);
+    if (countRef.current) clearInterval(countRef.current);
+    if (toastRef.current) clearTimeout(toastRef.current);
+    if (streamRef.current) streamRef.current.getTracks().forEach((tr) => tr.stop());
+    if (audioCtxRef.current?.close) audioCtxRef.current.close().catch(() => {});
+  }, []);
+
+  /* Web Audio lookahead léger */
+  const ensureAudio = () => {
+    try {
+      if (!audioCtxRef.current) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtxRef.current = new AC();
+      }
+      if (audioCtxRef.current?.state === 'suspended') audioCtxRef.current.resume().catch(() => {});
+    } catch {}
+    return audioCtxRef.current;
+  };
+  const playBeep = (freq = 900, vol = 0.2) => {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq; g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+    o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.09);
+  };
+  const playDrum = useCallback((tr, vol) => {
+    const ctx = audioCtxRef.current; if (!ctx || vol <= 0.01) return;
+    const now = ctx.currentTime;
+    if (tr === 0) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+      g.gain.setValueAtTime(vol * 0.7, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.19);
+    } else if (tr === 1) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(190, now);
+      g.gain.setValueAtTime(vol * 0.35, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.11);
+    } else if (tr === 2) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'square'; o.frequency.setValueAtTime(5200, now);
+      g.gain.setValueAtTime(vol * 0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+      o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.035);
+    } else {
+      playBeep(stepRef.current === 0 ? 1200 : 800, vol * 0.2);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isPlaying || !activeProject) {
+      if (seqTimerRef.current) clearTimeout(seqTimerRef.current);
+      setBeatPulse(false); return;
+    }
+    ensureAudio();
+    let cancelled = false;
+    const tick = () => {
+      if (cancelled) return;
+      const beat = activeProject.beat || makeProject().beat;
+      const pat = beat.patterns[beat.activePatternIdx || 0] || beat.patterns[0];
+      const s = stepRef.current % 16;
+      setCurrentStep(s);
+      if (s % 4 === 0) { setBeatPulse(true); setTimeout(() => setBeatPulse(false), 90); }
+      for (let t = 0; t < 4; t++) {
+        if (pat?.steps?.[t]?.[s] && !beat.mutes?.[t]) playDrum(t, beat.volumes?.[t] ?? 0.7);
+      }
+      const stepMs = (60 / Math.max(50, activeProject.bpm || 92)) * 250;
+      const sw = ((pat?.swing || 0) / 100) * 0.45 * stepMs;
+      const delay = s % 2 === 0 ? stepMs + sw : Math.max(30, stepMs - sw);
+      stepRef.current = (s + 1) % 16;
+      seqTimerRef.current = setTimeout(tick, delay);
+    };
+    tick();
+    return () => { cancelled = true; if (seqTimerRef.current) clearTimeout(seqTimerRef.current); };
+  }, [isPlaying, activeProject?.bpm, activeProject?.beat, playDrum]);
+
+  /* Helpers état & historique Undo/Redo */
+  const updateUI = (patch) => setState((st) => ({ ...st, ui: { ...st.ui, ...patch } }));
+  const updateProject = useCallback((projectId, updater, pushHist = false) => {
+    setState((st) => {
+      const idx = st.projects.findIndex((p) => p.id === projectId);
+      if (idx === -1) return st;
+      const prev = st.projects[idx];
+      const next = typeof updater === 'function' ? updater(clone(prev)) : { ...prev, ...updater };
+      next.updatedAt = Date.now();
+      if (pushHist) {
+        setHistory((h) => {
+          const cur = h[projectId] || { past: [], future: [] };
+          return { ...h, [projectId]: { past: [...cur.past.slice(-39), clone(prev)], future: [] } };
+        });
+      }
+      const list = [...st.projects]; list[idx] = next;
+      return { ...st, projects: list };
+    });
+  }, []);
+
+  const handleUndo = () => {
+    const h = history[activeProject?.id]; if (!h?.past?.length) return;
+    const prev = h.past[h.past.length - 1];
+    setHistory((all) => ({ ...all, [activeProject.id]: { past: h.past.slice(0, -1), future: [clone(activeProject), ...h.future.slice(0, 39)] } }));
+    updateProject(activeProject.id, prev, false);
+  };
+  const handleRedo = () => {
+    const h = history[activeProject?.id]; if (!h?.future?.length) return;
+    const next = h.future[0];
+    setHistory((all) => ({ ...all, [activeProject.id]: { past: [...h.past, clone(activeProject)], future: h.future.slice(1) } }));
+    updateProject(activeProject.id, next, false);
+  };
+
+  const openProject = (id) => { setState((st) => ({ ...st, activeProjectId: id })); setView('studio'); setHeaderHidden(false); setFocusFamily(null); };
+  const createProject = (folderId = null, customTitle = null, initialLines = null) => {
+    const fId = folderId || null;
+    const order = state.projects.filter((p) => p.folderId === fId).length;
+    const np = makeProject(customTitle || `Nouveau son ${state.projects.length + 1}`, fId, order);
+    if (initialLines && initialLines.length) np.sections[0] = makeSection('Couplet', initialLines);
+    setState((st) => ({ ...st, projects: [np, ...st.projects], activeProjectId: np.id }));
+    setView('studio');
+  };
+  const requestDeleteProject = (p) => {
+    const isLast = state.projects.length <= 1;
+    setConfirmState({
+      title: isLast ? 'Réinitialiser le dernier son ?' : `Supprimer « ${p.title} » ?`,
+      message: isLast ? 'C’est le dernier morceau : il sera remplacé par un nouveau son vierge.' : 'Ses paroles et prises locales seront définitivement supprimées.',
+      confirmLabel: isLast ? 'Réinitialiser' : 'Supprimer',
+      danger: true,
+      onConfirm: () => {
+        if (activeProject?.id === p.id) setIsPlaying(false);
+        setState((st) => {
+          const rest = st.projects.filter((x) => x.id !== p.id);
+          if (!rest.length) {
+            const fresh = makeProject('Nouveau son');
+            return { ...st, projects: [fresh], activeProjectId: fresh.id };
+          }
+          const sorted = [...rest].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          return { ...st, projects: rest, activeProjectId: st.activeProjectId === p.id ? sorted[0].id : st.activeProjectId };
+        });
+        idbDelProjectAudio(p.id).catch(() => {});
+        setConfirmState(null);
+        showToast(isLast ? 'Dernier son réinitialisé' : 'Son supprimé');
+      },
+    });
+  };
+  const duplicateProject = (p) => {
+    const copy = { ...clone(p), id: uid('prj'), title: `${p.title} (copie)`, createdAt: Date.now(), updatedAt: Date.now() };
+    setState((st) => ({ ...st, projects: [copy, ...st.projects] }));
+    showToast('Son dupliqué');
+  };
+
+  /* Snapshots nommés */
+  const saveSnapshot = (name) => {
+    if (!activeProject || (activeProject.snapshots || []).length >= 15) return;
+    const snap = {
+      id: uid('sn'),
+      name: name || `Snapshot ${(activeProject.snapshots || []).length + 1}`,
+      createdAt: Date.now(),
+      bpm: activeProject.bpm,
+      sections: clone(activeProject.sections),
+    };
+    updateProject(activeProject.id, (p) => { p.snapshots = [snap, ...(p.snapshots || [])].slice(0, 15); return p; });
+    showToast('Snapshot sauvegardé');
+  };
+  const restoreSnapshot = (snap) => {
+    setConfirmState({
+      title: `Restaurer « ${snap.name} » ?`,
+      message: 'L’état actuel sera poussé dans l’historique Undo avant la restauration.',
+      confirmLabel: 'Restaurer',
+      onConfirm: () => {
+        updateProject(activeProject.id, (p) => { p.bpm = snap.bpm; p.sections = clone(snap.sections); return p; }, true);
+        setConfirmState(null);
+        showToast('Snapshot restauré');
+      },
+    });
+  };
+  const deleteSnapshot = (snap) => {
+    setConfirmState({
+      title: `Supprimer « ${snap.name} » ?`,
+      message: 'Cet instantané sera définitivement effacé.',
+      confirmLabel: 'Supprimer',
+      danger: true,
+      onConfirm: () => {
+        updateProject(activeProject.id, (p) => { p.snapshots = (p.snapshots || []).filter((x) => x.id !== snap.id); return p; });
+        setConfirmState(null);
+        showToast('Snapshot supprimé');
+      },
+    });
+  };
+
+  /* Dossiers EP/Album */
+  const saveFolder = ({ id, name, kind, note }) => {
+    const clean = (name || '').trim(); if (!clean) return;
+    if (id) setState((st) => ({ ...st, folders: st.folders.map((f) => f.id === id ? { ...f, name: clean, kind, note } : f) }));
+    else {
+      const nf = { id: uid('fld'), name: clean, kind, note: note || '', createdAt: Date.now() };
+      setState((st) => ({ ...st, folders: [...st.folders, nf] }));
+      setFolderFilter(nf.id);
+    }
+    setFolderModal(null);
+    showToast(id ? 'Dossier modifié' : 'Dossier créé');
+  };
+  const requestDeleteFolder = (f) => {
+    setConfirmState({
+      title: `Supprimer le dossier « ${f.name} » ?`,
+      message: 'Les morceaux ne seront pas supprimés : ils seront replacés dans Sans dossier.',
+      confirmLabel: 'Supprimer le dossier',
+      danger: true,
+      onConfirm: () => {
+        setState((st) => ({
+          ...st,
+          folders: st.folders.filter((x) => x.id !== f.id),
+          projects: st.projects.map((p) => p.folderId === f.id ? { ...p, folderId: null } : p),
+        }));
+        setFolderFilter('all');
+        setConfirmState(null);
+        showToast('Dossier supprimé');
+      },
+    });
+  };
+  const moveTrack = (folderId, projectId, dir) => {
+    setState((st) => {
+      const tr = st.projects.filter((p) => p.folderId === folderId).sort((a, b) => (a.trackOrder ?? 0) - (b.trackOrder ?? 0));
+      const idx = tr.findIndex((p) => p.id === projectId);
+      const tgt = idx + dir;
+      if (idx === -1 || tgt < 0 || tgt >= tr.length) return st;
+      const arr = [...tr]; [arr[idx], arr[tgt]] = [arr[tgt], arr[idx]];
+      const map = {}; arr.forEach((p, i) => { map[p.id] = i; });
+      return { ...st, projects: st.projects.map((p) => p.id in map ? { ...p, trackOrder: map[p.id] } : p) };
+    });
+  };
+
+  /* Exports .txt / .json */
+  const exportProjectTxt = (p) => {
+    const out = [p.title.toUpperCase(), `${p.bpm} BPM · ≈ ${fmtDur(estProjectSec(p))} · ${STATUS_LABELS[p.status]}`, '---', ''];
+    p.sections.forEach((s) => { out.push(`[${s.type.toUpperCase()}]`); (s.variants[s.activeVariant] || []).forEach((l) => out.push(l.text)); out.push(''); });
+    downloadText(`${slug(p.title)}.txt`, out.join('\n'));
+  };
+  const exportFolderTxt = (folder) => {
+    const tracks = state.projects.filter((p) => p.folderId === folder.id).sort((a, b) => (a.trackOrder ?? 0) - (b.trackOrder ?? 0));
+    const tot = tracks.reduce((a, p) => a + estProjectSec(p), 0);
+    const out = [`${folder.kind.toUpperCase()} : ${folder.name.toUpperCase()}`, `${tracks.length} titre(s) · ≈ ${fmtDur(tot)}`, '================================', ''];
+    tracks.forEach((p, i) => {
+      out.push(`${String(i + 1).padStart(2, '0')}. ${p.title} — ${p.bpm} BPM — ≈ ${fmtDur(estProjectSec(p))}`);
+      p.sections.forEach((s) => { out.push(`[${s.type.toUpperCase()}]`); (s.variants[s.activeVariant] || []).forEach((l) => out.push(l.text)); out.push(''); });
+    });
+    downloadText(`${slug(folder.name)}.txt`, out.join('\n'));
+  };
+  const handleExportJSON = () => downloadText(`rap-studio-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ ...state, schemaVersion: SCHEMA_VERSION }, null, 2), 'application/json');
+  const handleImportJSON = (file) => {
+    const r = new FileReader();
+    r.onload = () => {
+      try { setImportPreview(migrateState(JSON.parse(String(r.result || '{}')))); }
+      catch { showToast('Fichier JSON invalide'); }
+    };
+    r.readAsText(file);
+  };
+  const applyMerge = () => {
+    if (!importPreview) return;
+    setState((st) => {
+      const fMap = {}, existingF = new Set(st.folders.map((f) => f.id)), newF = [];
+      importPreview.folders.forEach((f) => {
+        if (existingF.has(f.id)) { const nid = uid('fld'); fMap[f.id] = nid; newF.push({ ...f, id: nid }); }
+        else { fMap[f.id] = f.id; newF.push(f); }
+      });
+      const newP = importPreview.projects.map((p) => ({
+        ...p,
+        id: st.projects.some((x) => x.id === p.id) ? uid('prj') : p.id,
+        folderId: p.folderId ? fMap[p.folderId] || null : null,
+      }));
+      return {
+        ...st,
+        folders: [...st.folders, ...newF],
+        projects: [...st.projects, ...newP],
+        ideas: [...st.ideas, ...importPreview.ideas.map((i) => ({ ...i, id: uid('id') }))],
+        customRhymes: [...st.customRhymes, ...importPreview.customRhymes.map((r) => ({ ...r, id: uid('rh') }))],
+      };
+    });
+    setImportPreview(null); setShowAppearance(false); showToast('Import fusionné');
+  };
+
+  /* Audio REC synchro 4 temps */
+  const startRec = async () => {
+    if (isRec) { mrRef.current?.stop(); setIsRec(false); return; }
+    if (recCount > 0) { clearInterval(countRef.current); setRecCount(0); return; }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { showToast('Micro indisponible'); return; }
+    try { streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { showToast('Accès micro refusé'); return; }
+    let c = 4; setRecCount(4); playBeep(1200, 0.3);
+    countRef.current = setInterval(() => {
+      c--;
+      if (c > 0) { setRecCount(c); playBeep(850, 0.22); }
+      else {
+        clearInterval(countRef.current); setRecCount(0);
+        let mime = '';
+        try { mime = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : ''; } catch {}
+        const mr = mime ? new MediaRecorder(streamRef.current, { mimeType: mime }) : new MediaRecorder(streamRef.current);
+        chunksRef.current = [];
+        mr.ondataavailable = (ev) => { if (ev.data?.size) chunksRef.current.push(ev.data); };
+        mr.onstop = async () => {
+          const blob = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' });
+          await idbPutTake({ id: uid('tk'), projectId: activeProject.id, label: `Prise ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`, tag: takeTag, fav: false, blob, createdAt: Date.now() });
+          refreshTakes();
+          streamRef.current?.getTracks().forEach((tr) => tr.stop()); streamRef.current = null;
+          if (recStartedBeatRef.current) { setIsPlaying(false); recStartedBeatRef.current = false; }
+        };
+        mrRef.current = mr; mr.start(); setIsRec(true);
+        if (recAuto !== 'off' && !isPlaying) { stepRef.current = 0; setIsPlaying(true); recStartedBeatRef.current = true; }
+      }
+    }, (60 / Math.max(50, activeProject?.bpm || 92)) * 1000);
+  };
+
+  const tapTempo = () => {
+    const now = performance.now();
+    const list = tapRef.current.filter((t) => now - t < 2500); list.push(now); tapRef.current = list;
+    if (list.length >= 2) {
+      let sum = 0; for (let i = 1; i < list.length; i++) sum += list[i] - list[i - 1];
+      updateProject(activeProject.id, { bpm: Math.max(50, Math.min(200, Math.round(60000 / (sum / (list.length - 1))))) });
+    }
+  };
+
+  const insertWord = (word) => {
+    if (!activeProject || !activeLine) { copyText(word); showToast(`« ${word} » copié`); return; }
+    updateProject(activeProject.id, (p) => {
+      const s = p.sections.find((x) => x.id === activeLine.sectionId);
+      const l = s?.variants?.[s.activeVariant]?.[activeLine.lineIdx];
+      if (l) l.text = l.text ? `${l.text.trimEnd()} ${word}` : word;
+      return p;
+    }, true);
+  };
+
+  const getFolderBadge = (fId) => {
+    const f = state.folders.find((x) => x.id === fId);
+    return f ? `${FOLDER_KINDS.find((k) => k.id === f.kind)?.label || 'Dossier'} · ${f.name}` : null;
+  };
+
+  const searchRes = useMemo(() => {
+    const q = globalQ.trim().toLowerCase(); if (!q) return null;
+    return {
+      folders: state.folders.filter((f) => f.name.toLowerCase().includes(q) || (f.note || '').toLowerCase().includes(q)),
+      projects: state.projects.filter((p) => p.title.toLowerCase().includes(q) || p.sections.some((s) => ['A', 'B'].some((v) => (s.variants[v] || []).some((l) => l.text.toLowerCase().includes(q))))),
+      ideas: state.ideas.filter((i) => i.text.toLowerCase().includes(q)),
+      rhymes: [...state.customRhymes, ...RHYME_ENTRIES].filter((r) => r.word.toLowerCase().includes(q)).slice(0, 12),
+    };
+  }, [globalQ, state.folders, state.projects, state.ideas, state.customRhymes]);
+
+  const rollChallenge = () => {
+    const ths = CHALLENGE_THEMES[chReg] || CHALLENGE_THEMES['Général'];
+    const pool = (RAW_RHYMES[chReg] || RAW_RHYMES['Général']).slice();
+    const words = [];
+    for (let i = 0; i < 3 && pool.length; i++) words.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    setChallenge({ theme: ths[Math.floor(Math.random() * ths.length)], rule: CHALLENGE_RULES[Math.floor(Math.random() * CHALLENGE_RULES.length)], words });
+  };
+  const pickRecycled = () => {
+    const pool = state.ideas.filter((i) => !excludePinned || !i.pinned).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    setRecycled(pool.slice(0, 3));
+  };
+
+  /* Rendu Header */
+  const renderHeader = () => {
+    if (view === 'studio' && zenMode) {
+      const h = history[activeProject?.id] || { past: [], future: [] };
+      return (
+        <div className="rs-zen-bar">
+          <button type="button" className="rs-btn rs-btn-sm rs-btn-primary" onClick={() => setZenMode(false)}>Quitter Zen</button>
+          <button type="button" className={`rs-btn rs-btn-sm ${isPlaying ? 'rs-btn-active' : ''}`} onClick={() => { ensureAudio(); setIsPlaying((v) => !v); }}><Ico n={isPlaying ? 'pause' : 'play'} s={12} /></button>
+          <button type="button" className="rs-btn rs-btn-sm" disabled={!h.past.length} onClick={handleUndo}><Ico n="undo" s={12} /></button>
+          <button type="button" className="rs-btn rs-btn-sm" disabled={!h.future.length} onClick={handleRedo}><Ico n="redo" s={12} /></button>
+          <span style={{ fontSize: 10, color: 'var(--text-muted)', paddingRight: 4 }}>{savedLabel}</span>
+        </div>
+      );
+    }
+    if (view === 'studio' && activeProject) {
+      return (
+        <>
+          <header ref={headerRef} className={`rs-header ${headerHidden ? 'hidden' : ''}`}>
+            <div className="rs-h-row">
+              <div className="rs-h-left">
+                <button type="button" className="rs-btn rs-h-btn" onClick={() => setView('hub')} aria-label="Retour au Hub">
+                  <Ico n="back" s={15} /><span className="rs-desktop-only">Hub</span>
+                </button>
+                {editTitle ? (
+                  <input className="rs-input" style={{ height: 32, padding: '2px 6px', fontSize: 14, flex: '1 1 auto', minWidth: 50 }}
+                    value={titleDraft} autoFocus onChange={(e) => setTitleDraft(e.target.value)}
+                    onBlur={() => { if (titleDraft.trim()) updateProject(activeProject.id, { title: titleDraft.trim() }); setEditTitle(false); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { if (titleDraft.trim()) updateProject(activeProject.id, { title: titleDraft.trim() }); setEditTitle(false); } }} />
+                ) : (
+                  <div className="rs-h-title" onClick={() => { setTitleDraft(activeProject.title); setEditTitle(true); }}>{activeProject.title}</div>
+                )}
+              </div>
+              <div className="rs-h-right">
+                <button type="button" className={`rs-btn rs-h-btn ${isPlaying ? 'rs-btn-active' : ''}`} onClick={() => { ensureAudio(); setIsPlaying((v) => !v); }} aria-label="Lecture / Pause">
+                  <Ico n={isPlaying ? 'pause' : 'play'} s={13} />
+                </button>
+                <button type="button" className="rs-btn rs-h-btn" onClick={() => { setToolsTab('beat'); setShowTools(true); }} style={{ fontFamily: state.ui.theme === 'xp' ? 'var(--font-display)' : 'var(--font-mono)' }}>
+                  <span className={`rs-dot ${beatPulse ? 'on' : ''}`} /><span>{activeProject.bpm}</span><span className="rs-desktop-only" style={{ fontSize: 11, opacity: 0.75 }}>BPM</span>
+                </button>
+                <button type="button" className={`rs-btn rs-h-btn ${showTools ? 'rs-btn-active' : ''}`} onClick={() => setShowTools((v) => !v)} aria-label="Outils">
+                  <Ico n="tools" s={14} /><span className="rs-desktop-only">Outils</span>
+                </button>
+                <button type="button" className="rs-btn rs-h-btn" onClick={() => setShowMore((v) => !v)} aria-label="Menu">
+                  <Ico n="more" s={15} />
+                </button>
+              </div>
+            </div>
+          </header>
+          {headerHidden && (
+            <button type="button" className="rs-tab-pill" onClick={() => setHeaderHidden(false)}>
+              {isPlaying && <span className={`rs-dot ${beatPulse ? 'on' : ''}`} />}<span>▾</span>
+            </button>
+          )}
+        </>
+      );
+    }
+    const titles = { hub: 'Rap Studio', projects: 'Bibliothèque', ideas: 'Idées en vrac', rhymes: 'Rimes', challenges: 'Défis Freestyle' };
+    return (
+      <header ref={headerRef} className="rs-header">
+        <div className="rs-h-row">
+          <div className="rs-h-left">
+            {view !== 'hub' && (
+              <button type="button" className="rs-btn rs-h-btn" onClick={() => setView('hub')}>
+                <Ico n="back" s={15} /><span className="rs-desktop-only">Hub</span>
+              </button>
+            )}
+            <div className="rs-h-title" style={{ cursor: 'default' }}>
+              {titles[view] || 'Rap Studio'}
+              {view === 'hub' && <span style={{ fontSize: 10, opacity: 0.7, marginLeft: 8, fontWeight: 500 }}>{savedLabel}</span>}
+            </div>
+          </div>
+          <div className="rs-h-right">
+            <button type="button" className="rs-btn rs-btn-sm" onClick={() => setShowAppearance(true)}>
+              <Ico n="palette" s={14} /><span className="rs-desktop-only">Apparence</span>
+            </button>
+          </div>
+        </div>
+      </header>
+    );
+  };
+
+  /* Rendu Hub */
+  const renderHub = () => {
+    const recent = [...state.projects].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 3);
+    const resume = activeProject || recent[0];
+    const preview = resume?.sections?.[0]?.variants?.[resume.sections[0].activeVariant]?.find((l) => l.text.trim())?.text || 'Commence à écrire…';
+    const prog = resume ? checklistProgress(resume) : { done: 0, total: 0 };
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ position: 'relative' }}>
+          <input className="rs-input" style={{ paddingLeft: 34, paddingRight: 30 }} placeholder="Rechercher dossier, son, idée ou rime…" value={globalQ} onChange={(e) => setGlobalQ(e.target.value)} />
+          <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', opacity: 0.6 }}><Ico n="search" s={15} /></span>
+          {globalQ && <button type="button" onClick={() => setGlobalQ('')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text)', fontSize: 18, cursor: 'pointer' }}>×</button>}
+        </div>
+        {searchRes ? (
+          <div className="rs-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {searchRes.folders.map((f) => (
+              <button key={f.id} type="button" className="rs-pop-item" style={{ border: '1px solid var(--border)' }} onClick={() => { setFolderFilter(f.id); setGlobalQ(''); setView('projects'); }}>
+                <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Ico n="folder" s={14} /><strong>{f.name}</strong></span>
+                <span className="rs-badge">{FOLDER_KINDS.find((k) => k.id === f.kind)?.label}</span>
+              </button>
+            ))}
+            {searchRes.projects.map((p) => (
+              <button key={p.id} type="button" className="rs-pop-item" onClick={() => { setGlobalQ(''); openProject(p.id); }}>
+                <span>{p.title}</span><span className="rs-badge">{p.bpm} BPM</span>
+              </button>
+            ))}
+            {searchRes.ideas.map((i) => (
+              <button key={i.id} type="button" className="rs-pop-item" onClick={() => { setGlobalQ(''); setView('ideas'); }}><span>{i.text}</span></button>
+            ))}
+            {searchRes.rhymes.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                {searchRes.rhymes.map((r, i) => <span key={i} className="rs-chip" onClick={() => { setGlobalQ(''); setView('rhymes'); }}>{r.word}</span>)}
+              </div>
+            )}
+            {!searchRes.folders.length && !searchRes.projects.length && !searchRes.ideas.length && !searchRes.rhymes.length && (
+              <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Aucun résultat.</div>
+            )}
+          </div>
+        ) : (
+          <>
+            {resume && (
+              <div className="rs-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>REPRENDRE</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, fontFamily: 'var(--font-display)' }}>{resume.title}</div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                      {getFolderBadge(resume.folderId) && (
+                        <span className="rs-badge" style={{ cursor: 'pointer' }} onClick={() => { setFolderFilter(resume.folderId); setView('projects'); }}>
+                          <Ico n="folder" s={11} /> {getFolderBadge(resume.folderId)}
+                        </span>
+                      )}
+                      {prog.total > 0 && <span className="rs-badge">✓ {prog.done}/{prog.total}</span>}
+                    </div>
+                  </div>
+                  <span className="rs-badge">{resume.bpm} BPM</span>
+                </div>
+                <div style={{ fontSize: 13, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{preview}</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="rs-btn rs-btn-primary" onClick={() => openProject(resume.id)}>Reprendre</button>
+                  <button type="button" className="rs-btn" onClick={() => createProject(null)}><Ico n="plus" s={14} /> Nouveau son</button>
+                </div>
+              </div>
+            )}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <button type="button" className="rs-card" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => { setFolderFilter('all'); setView('projects'); }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}><Ico n="music" s={19} /><span className="rs-badge">{state.projects.length}</span></div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>Sons / Projets</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{state.folders.length} dossier(s)</div>
+              </button>
+              <button type="button" className="rs-card" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => setView('ideas')}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}><Ico n="bulb" s={19} /><span className="rs-badge">{state.ideas.length}</span></div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>Idées en vrac</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Punchlines & notes</div>
+              </button>
+              <button type="button" className="rs-card" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => setView('rhymes')}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}><Ico n="book" s={19} /><span className="rs-badge">{RHYME_ENTRIES.length + state.customRhymes.length}</span></div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>Rimes</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Syllabes & 6 styles</div>
+              </button>
+              <button type="button" className="rs-card" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => setView('challenges')}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}><Ico n="zap" s={19} /><span className="rs-badge">{GUIDED_EXERCISES.length}</span></div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>Défis</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Exercices & chrono</div>
+              </button>
+            </div>
+            <div className="rs-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span style={{ fontWeight: 700, fontSize: 13 }}>Sons récents</span>
+                <button type="button" className="rs-btn rs-btn-sm" onClick={() => { setFolderFilter('all'); setView('projects'); }}>Tout voir ›</button>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {recent.map((p) => (
+                  <div key={p.id} onClick={() => openProject(p.id)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: 'var(--radius-btn)', background: 'var(--panel-2)', border: '1px solid var(--border)', cursor: 'pointer' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
+                      {getFolderBadge(p.folderId) && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{getFolderBadge(p.folderId)}</div>}
+                    </div>
+                    <span className="rs-badge">{p.bpm} BPM</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  /* Rendu Bibliothèque + Dossiers + Courbe BPM */
+  const renderProjects = () => {
+    const activeFolder = state.folders.find((f) => f.id === folderFilter) || null;
+    const list = state.projects
+      .filter((p) => folderFilter === 'all' ? true : folderFilter === 'none' ? !p.folderId : p.folderId === folderFilter)
+      .sort((a, b) => activeFolder ? (a.trackOrder ?? 0) - (b.trackOrder ?? 0) : (b.updatedAt || 0) - (a.updatedAt || 0));
+    const totalSec = list.reduce((a, p) => a + estProjectSec(p), 0);
+    const noFolderCnt = state.projects.filter((p) => !p.folderId).length;
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 8, overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 4, alignItems: 'center' }}>
+          <button type="button" className="rs-chip-add" onClick={(e) => { e.stopPropagation(); setFolderModal({ mode: 'create' }); }}>
+            <Ico n="plus" s={13} /><Ico n="folder" s={13} /><span>Dossier</span>
+          </button>
+          <button type="button" className={`rs-chip ${folderFilter === 'all' ? 'active' : ''}`} onClick={() => setFolderFilter('all')}>Tous ({state.projects.length})</button>
+          <button type="button" className={`rs-chip ${folderFilter === 'none' ? 'active' : ''}`} onClick={() => setFolderFilter('none')}>Sans dossier ({noFolderCnt})</button>
+          {state.folders.map((f) => (
+            <button key={f.id} type="button" className={`rs-chip ${folderFilter === f.id ? 'active' : ''}`} onClick={() => setFolderFilter(f.id)}>
+              <Ico n="folder" s={12} /> {f.name} ({state.projects.filter((p) => p.folderId === f.id).length})
+            </button>
+          ))}
+        </div>
+
+        {activeFolder && (
+          <>
+            <div className="rs-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+              <div>
+                <span className="rs-badge">{FOLDER_KINDS.find((k) => k.id === activeFolder.kind)?.label}</span>
+                <h3 style={{ margin: '4px 0 2px', fontFamily: 'var(--font-display)' }}>{activeFolder.name}</h3>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{list.length} titre(s) · ≈ {fmtDur(totalSec)}</div>
+                {activeFolder.note && <div style={{ fontSize: 12, marginTop: 4 }}>{activeFolder.note}</div>}
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button type="button" className="rs-btn rs-btn-primary rs-btn-sm" onClick={() => createProject(activeFolder.id)}><Ico n="plus" s={13} /> Nouveau titre ici</button>
+                <button type="button" className="rs-btn rs-btn-sm" onClick={() => exportFolderTxt(activeFolder)}><Ico n="dl" s={13} /> Exporter .txt</button>
+                <button type="button" className="rs-btn rs-btn-sm" onClick={() => setFolderModal({ mode: 'edit', folder: activeFolder })}><Ico n="edit" s={13} /></button>
+                <button type="button" className="rs-btn rs-btn-danger rs-btn-sm" onClick={(e) => { e.stopPropagation(); requestDeleteFolder(activeFolder); }}><Ico n="trash" s={13} /></button>
+              </div>
+            </div>
+            <TracklistDynamics tracks={list} onOpen={openProject} onSetEnergy={(pid, energy) => updateProject(pid, (p) => { p.intent = { ...(p.intent || {}), energy }; return p; })} />
+          </>
+        )}
+
+        {!activeFolder && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{list.length} morceau(x)</span>
+            <button type="button" className="rs-btn rs-btn-primary rs-btn-sm" onClick={() => createProject(null)}><Ico n="plus" s={13} /> Nouveau son</button>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {list.map((p, idx) => {
+            const prog = checklistProgress(p);
+            return (
+              <div key={p.id} className="rs-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1, cursor: 'pointer' }} onClick={() => openProject(p.id)}>
+                    {activeFolder && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-muted)', width: 20 }}>{String(idx + 1).padStart(2, '0')}</span>}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{p.bpm} BPM · ≈ {fmtShort(estProjectSec(p))} · ✓ {prog.done}/{prog.total}</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                    {activeFolder && (
+                      <>
+                        <button type="button" className="rs-btn rs-btn-sm" disabled={idx === 0} onClick={(e) => { e.stopPropagation(); moveTrack(activeFolder.id, p.id, -1); }}><Ico n="up" s={13} /></button>
+                        <button type="button" className="rs-btn rs-btn-sm" disabled={idx === list.length - 1} onClick={(e) => { e.stopPropagation(); moveTrack(activeFolder.id, p.id, 1); }}><Ico n="down" s={13} /></button>
+                      </>
+                    )}
+                    <button type="button" className="rs-btn rs-btn-primary rs-btn-sm" onClick={(e) => { e.stopPropagation(); openProject(p.id); }}>Ouvrir</button>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  <select className="rs-select" style={{ width: 'auto', minWidth: 150, fontSize: 12, padding: '4px 8px' }}
+                    value={p.folderId || ''} onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => { e.stopPropagation(); updateProject(p.id, { folderId: e.target.value || null }); }}>
+                    <option value="">Sans dossier</option>
+                    {state.folders.map((f) => <option key={f.id} value={f.id}>{FOLDER_KINDS.find((k) => k.id === f.kind)?.label} · {f.name}</option>)}
+                  </select>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button type="button" className="rs-btn rs-btn-sm" onClick={(e) => { e.stopPropagation(); duplicateProject(p); }}>Dupliquer</button>
+                    <button type="button" className="rs-btn rs-btn-sm rs-btn-danger" onClick={(e) => { e.preventDefault(); e.stopPropagation(); requestDeleteProject(p); }} aria-label="Supprimer le son">
+                      <Ico n="trash" s={13} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {!list.length && <div className="rs-card" style={{ textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>Aucun morceau ici.</div>}
+        </div>
+      </div>
+    );
+  };
+
+  /* Rendu Studio (Zen, Focus rimes, Grille 1-2-3-4, Comparateur A|B, Carnet, Outils) */
+  const renderStudio = () => {
+    if (!activeProject) return null;
+    const h = history[activeProject.id] || { past: [], future: [] };
+    const totalSec = estProjectSec(activeProject);
+    const reps = !zenMode && state.ui.showReps ? analyzeReps(activeProject.sections, state.ui.repScope, state.ui.countAdlibs) : null;
+    const addSec = (type, n = 4) => updateProject(activeProject.id, (p) => { p.sections.push(makeSection(type, Array(n).fill(''))); return p; }, true);
+    const activeBeatIdx = isPlaying ? Math.floor(currentStep / 4) % 4 : -1;
+
+    const toolsContent = (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 4, overflowX: 'auto' }}>
+            {[['rhymes', 'Rimes'], ['beat', 'Rythme'], ['instru', 'Instru'], ['ideas', 'Idées'], ['mic', 'Micro']].map(([k, l]) => (
+              <button key={k} type="button" className={`rs-chip ${toolsTab === k ? 'active' : ''}`} onClick={() => setToolsTab(k)}>{l}</button>
+            ))}
+          </div>
+          <button type="button" className="rs-btn rs-btn-sm" onClick={() => setShowTools(false)}><Ico n="close" s={14} /></button>
+        </div>
+
+        {toolsTab === 'rhymes' && <RhymesModule customRhymes={state.customRhymes} onAdd={(r) => setState((st) => ({ ...st, customRhymes: [r, ...st.customRhymes] }))} onDel={(id) => setState((st) => ({ ...st, customRhymes: st.customRhymes.filter((x) => x.id !== id) }))} onInsert={insertWord} />}
+
+        {toolsTab === 'beat' && (() => {
+          const pi = activeProject.beat?.activePatternIdx || 0;
+          const pat = activeProject.beat?.patterns?.[pi] || makePattern('A', 'boombap');
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button type="button" className="rs-btn rs-btn-sm" onClick={() => updateProject(activeProject.id, { bpm: Math.max(50, activeProject.bpm - 1) })}>-1</button>
+                <input type="range" min={50} max={200} value={activeProject.bpm} onChange={(e) => updateProject(activeProject.id, { bpm: Number(e.target.value) })} style={{ flex: 1 }} />
+                <button type="button" className="rs-btn rs-btn-sm" onClick={() => updateProject(activeProject.id, { bpm: Math.min(200, activeProject.bpm + 1) })}>+1</button>
+                <button type="button" className="rs-btn rs-btn-sm" onClick={tapTempo}>Tap</button>
+              </div>
+              <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>
+                {(activeProject.beat?.patterns || []).map((pt, i) => (
+                  <button key={pt.id} type="button" className={`rs-chip ${i === pi ? 'active' : ''}`} onClick={() => updateProject(activeProject.id, (p) => { p.beat.activePatternIdx = i; return p; })}>{pt.label}</button>
+                ))}
+                <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 'auto' }}>Swing {pat.swing || 0}%</span>
+              </div>
+              <input type="range" min={0} max={60} value={pat.swing || 0} onChange={(e) => updateProject(activeProject.id, (p) => { p.beat.patterns[pi].swing = Number(e.target.value); return p; })} />
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                {Object.entries(DRUM_PRESETS).map(([k, pr]) => (
+                  <button key={k} type="button" className="rs-btn rs-btn-sm" onClick={() => updateProject(activeProject.id, (p) => { p.beat.patterns[pi].steps = pr.steps.map((r) => [...r]); p.beat.patterns[pi].swing = pr.swing; return p; })}>{pr.label}</button>
+                ))}
+              </div>
+              <div style={{ overflowX: 'auto' }}>
+                {['Kick', 'Snare', 'Hat', 'Clic'].map((tn, ti) => (
+                  <div key={tn} style={{ display: 'flex', alignItems: 'center', gap: 3, marginBottom: 4 }}>
+                    <span style={{ width: 36, fontSize: 10, fontWeight: 700 }}>{tn}</span>
+                    {pat.steps[ti].map((on, si) => (
+                      <button key={si} type="button" onClick={() => updateProject(activeProject.id, (p) => { p.beat.patterns[pi].steps[ti][si] = on ? 0 : 1; return p; })}
+                        style={{ width: 16, height: 22, padding: 0, borderRadius: 3, border: si === currentStep && isPlaying ? '1px solid var(--accent)' : '1px solid var(--border)', background: on ? 'var(--accent)' : (Math.floor(si / 4) % 2 === 0 ? 'var(--panel-2)' : 'transparent'), cursor: 'pointer', flexShrink: 0 }} />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
+        {toolsTab === 'instru' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <input type="file" accept="audio/*" onChange={async (e) => {
+              const f = e.target.files?.[0]; if (!f) return;
+              await idbPutInstru(activeProject.id, { blob: f, name: f.name });
+              setInstruUrl(URL.createObjectURL(f));
+              updateProject(activeProject.id, (p) => { p.audioSettings = { ...p.audioSettings, persistInstru: true, instruMeta: { name: f.name, size: f.size } }; return p; });
+              showToast('Instru chargée');
+            }} />
+            {instruUrl ? (
+              <>
+                <audio controls src={instruUrl} style={{ width: '100%' }} />
+                <button type="button" className="rs-btn rs-btn-sm rs-btn-danger" onClick={async () => {
+                  await idbDelInstru(activeProject.id); setInstruUrl('');
+                  updateProject(activeProject.id, (p) => { p.audioSettings = { ...p.audioSettings, persistInstru: false, instruMeta: null }; return p; });
+                  showToast('Instru retirée');
+                }}>Retirer la copie locale</button>
+              </>
+            ) : <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Importe un .mp3, .wav ou .ogg pour écrire dessus.</div>}
+          </div>
+        )}
+
+        {toolsTab === 'ideas' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <form onSubmit={(e) => { e.preventDefault(); if (!projIdeaDraft.trim()) return; updateProject(activeProject.id, (p) => { p.projectIdeas = [{ id: uid('pi'), text: projIdeaDraft.trim() }, ...(p.projectIdeas || [])]; return p; }); setProjIdeaDraft(''); }} style={{ display: 'flex', gap: 6 }}>
+              <input className="rs-input" placeholder="Note liée à ce son…" value={projIdeaDraft} onChange={(e) => setProjIdeaDraft(e.target.value)} />
+              <button type="submit" className="rs-btn rs-btn-primary rs-btn-sm">+</button>
+            </form>
+            {(activeProject.projectIdeas || []).map((it) => (
+              <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, padding: 6, borderRadius: 6, background: 'var(--panel-2)', fontSize: 12 }}>
+                <span style={{ cursor: 'pointer' }} onClick={() => insertWord(it.text)}>{it.text}</span>
+                <button type="button" className="rs-btn rs-btn-sm rs-btn-danger" onClick={() => updateProject(activeProject.id, (p) => { p.projectIdeas = p.projectIdeas.filter((x) => x.id !== it.id); return p; })}>×</button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {toolsTab === 'mic' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <select className="rs-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={takeTag} onChange={(e) => setTakeTag(e.target.value)}>
+                {TAKE_TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+              <select className="rs-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={recAuto} onChange={(e) => setRecAuto(e.target.value)}>
+                <option value="auto">Lancer prod au REC</option>
+                <option value="off">Micro seul</option>
+              </select>
+            </div>
+            <button type="button" className={`rs-btn ${isRec || recCount > 0 ? 'rs-btn-danger' : 'rs-btn-primary'}`} onClick={startRec}>
+              <Ico n="mic" s={15} /> {recCount > 0 ? `Décompte : ${recCount}…` : isRec ? 'STOP' : 'REC (4 temps)'}
+            </button>
+            {storageInfo && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Stockage : {fmtBytes(storageInfo.used)}</div>}
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" className={`rs-chip ${takesFilter === 'all' ? 'active' : ''}`} onClick={() => setTakesFilter('all')}>Toutes ({takes.length})</button>
+              <button type="button" className={`rs-chip ${takesFilter === 'fav' ? 'active' : ''}`} onClick={() => setTakesFilter('fav')}>★</button>
+              <button type="button" className="rs-btn rs-btn-sm rs-btn-danger" style={{ marginLeft: 'auto' }} onClick={() => setConfirmState({
+                title: 'Purger les prises non favorites ?', message: 'Seules les prises ★ seront conservées.', confirmLabel: 'Purger', danger: true,
+                onConfirm: async () => { for (const t of takes) if (!t.fav) await idbDelTake(t.id); refreshTakes(); setConfirmState(null); showToast('Prises purgées'); }
+              })}>Purger</button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+              {takes.filter((t) => takesFilter === 'all' || t.fav).map((t) => (
+                <TakeRow key={t.id} take={t} onFav={async () => { await idbPutTake({ ...t, fav: !t.fav }); refreshTakes(); }} onDel={async () => { await idbDelTake(t.id); refreshTakes(); showToast('Prise supprimée'); }} />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+
+    const compareSec = compareSecId ? activeProject.sections.find((s) => s.id === compareSecId) : null;
+
+    return (
+      <div className={zenMode ? '' : 'rs-studio-grid'}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+          {!zenMode && (
+            <>
+              <div className="rs-card" style={{ padding: 8, display: 'flex', gap: 6, overflowX: 'auto', alignItems: 'center' }}>
+                <button type="button" className={`rs-chip ${state.ui.showRhymes ? 'active' : ''}`} onClick={() => updateUI({ showRhymes: !state.ui.showRhymes })}>Rimes</button>
+                <button type="button" className={`rs-chip ${state.ui.showInternals ? 'active' : ''}`} onClick={() => updateUI({ showInternals: !state.ui.showInternals })}>Internes</button>
+                <button type="button" className={`rs-chip ${state.ui.showMulti ? 'active' : ''}`} onClick={() => updateUI({ showMulti: !state.ui.showMulti })}>Multi</button>
+                <button type="button" className={`rs-chip ${state.ui.showReps ? 'active' : ''}`} onClick={() => updateUI({ showReps: !state.ui.showReps })}>Répét.</button>
+                <button type="button" className="rs-chip" onClick={() => setZenMode(true)}>Zen</button>
+                <button type="button" className="rs-chip" onClick={() => setShowCarnet(true)}>Carnet</button>
+                <button type="button" className="rs-btn rs-btn-sm" disabled={!h.past.length} onClick={handleUndo}><Ico n="undo" s={13} /></button>
+                <button type="button" className="rs-btn rs-btn-sm" disabled={!h.future.length} onClick={handleRedo}><Ico n="redo" s={13} /></button>
+                <span className="rs-badge" style={{ marginLeft: 'auto', cursor: 'pointer' }} onClick={() => setShowBalance(true)}>≈ {fmtShort(totalSec)}</span>
+              </div>
+              {activeProject.intent?.coreIdea && (
+                <div className="rs-card" style={{ padding: '7px 10px', cursor: 'pointer', fontSize: 12 }} onClick={() => setShowIntentBanner((v) => !v)}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span><strong>Intention :</strong> {activeProject.intent.coreIdea}</span>
+                    <span className="rs-badge">{activeProject.intent.energy || 'Note'}</span>
+                  </div>
+                  {showIntentBanner && (
+                    <div style={{ marginTop: 4, color: 'var(--text-muted)' }}>
+                      Images : {(activeProject.intent.images || []).filter(Boolean).join(' · ') || '—'}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {activeProject.sections.map((sec, si) => {
+            const lines = sec.variants[sec.activeVariant] || [];
+            const rd = !zenMode && state.ui.showRhymes ? analyzeRhymes(lines, state.ui.countAdlibs, state.ui.showInternals, state.ui.showMulti) : null;
+            const gridOpen = !zenMode && !!gridOpenIds[sec.id];
+            const secGrid = sec.flowGrids?.[sec.activeVariant] || [];
+
+            return (
+              <div key={sec.id} className="rs-card rs-frosted" style={{ padding: 10 }}>
+                {!zenMode && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <select className="rs-select" style={{ width: 'auto', padding: '3px 6px', fontSize: 12, fontWeight: 700 }} value={sec.type}
+                        onChange={(e) => updateProject(activeProject.id, (p) => { p.sections[si].type = e.target.value; return p; })}>
+                        {SECTION_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                      </select>
+                      <span className="rs-badge">{lines.length} mes. · ≈{fmtShort(estSec(sec, activeProject.bpm))}</span>
+                    </div>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                      <button type="button" className={`rs-btn rs-btn-sm ${sec.activeVariant === 'A' ? 'rs-btn-active' : ''}`} onClick={() => updateProject(activeProject.id, (p) => { p.sections[si].activeVariant = 'A'; return p; })}>A</button>
+                      <button type="button" className={`rs-btn rs-btn-sm ${sec.activeVariant === 'B' ? 'rs-btn-active' : ''}`} onClick={() => updateProject(activeProject.id, (p) => { p.sections[si].activeVariant = 'B'; return p; })}>B</button>
+                      <button type="button" className="rs-btn rs-btn-sm" onClick={() => setCompareSecId(sec.id)}>Comparer</button>
+                      <button type="button" className={`rs-btn rs-btn-sm ${gridOpen ? 'rs-btn-active' : ''}`} onClick={() => setGridOpenIds((g) => ({ ...g, [sec.id]: !g[sec.id] }))}>Grille</button>
+                      {activeProject.sections.length > 1 && (
+                        <button type="button" className="rs-btn rs-btn-sm rs-btn-danger" onClick={() => updateProject(activeProject.id, (p) => { p.sections.splice(si, 1); return p; }, true)}>×</button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {rd && rd.families.length > 0 && (
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 6, alignItems: 'center' }}>
+                    {focusFamily && <button type="button" className="rs-chip" style={{ fontSize: 10, padding: '2px 7px' }} onClick={() => setFocusFamily(null)}>Tout</button>}
+                    {rd.families.map((fam) => (
+                      <button key={fam.key} type="button" className="rs-chip"
+                        style={{ fontSize: 10, padding: '2px 7px', background: `var(--r${fam.colorIdx})`, color: `var(--rt${fam.colorIdx})`, outline: focusFamily === fam.key ? '2px solid var(--accent)' : 'none' }}
+                        onClick={() => setFocusFamily((cur) => cur === fam.key ? null : fam.key)}>
+                        -{fam.key} ({fam.count})
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {lines.map((ln, li) => {
+                  const syl = Math.max(0, countSyllables(ln.text, state.ui.countAdlibs) + (ln.sylOffset || 0));
+                  const ok = !state.ui.useTargetGauge || (syl >= state.ui.targetMin && syl <= state.ui.targetMax);
+                  const warn = state.ui.useTargetGauge && !ok && (syl === state.ui.targetMin - 1 || syl === state.ui.targetMax + 1);
+                  const ek = rd?.endKeys?.[li];
+                  const ci = ek && ek in rd.colorMap ? rd.colorMap[ek] : null;
+                  const dimmed = !zenMode && focusFamily && ek !== focusFamily;
+                  const rowBeats = secGrid[li] || ['', '', '', ''];
+
+                  return (
+                    <div key={ln.id}>
+                      <div className={`rs-line-row ${(li + 1) % 4 === 0 ? 'b4' : ''} ${dimmed ? 'dimmed' : ''}`}>
+                        {!zenMode && <span style={{ width: 16, fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textAlign: 'right', flexShrink: 0 }}>{li + 1}</span>}
+                        <input className="rs-line-input" value={ln.text} placeholder={`Mesure ${li + 1}…`}
+                          onFocus={() => setActiveLine({ sectionId: sec.id, lineIdx: li })}
+                          onChange={(e) => { const v = e.target.value; updateProject(activeProject.id, (p) => { p.sections[si].variants[sec.activeVariant][li].text = v; return p; }, false); }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') { e.preventDefault(); updateProject(activeProject.id, (p) => { p.sections[si].variants[sec.activeVariant].splice(li + 1, 0, { id: uid('ln'), text: '', sylOffset: 0 }); return p; }, true); }
+                            else if (e.key === 'Backspace' && !ln.text && lines.length > 1) { e.preventDefault(); updateProject(activeProject.id, (p) => { p.sections[si].variants[sec.activeVariant].splice(li, 1); return p; }, true); }
+                          }}
+                          style={{ background: !zenMode && ci !== null ? `var(--r${ci})` : 'transparent', color: !zenMode && ci !== null ? `var(--rt${ci})` : 'var(--text)' }} />
+                        {!zenMode && rd?.multiBadge?.[li] > 0 && <span className="rs-badge" style={{ fontSize: 9, padding: '1px 4px' }}>×{rd.multiBadge[li]}</span>}
+                        {!zenMode && (
+                          <span className={`rs-syl ${ln.text ? (ok ? 'ok' : warn ? 'warn' : 'bad') : ''}`}
+                            onClick={() => updateProject(activeProject.id, (p) => { const c = p.sections[si].variants[sec.activeVariant][li].sylOffset || 0; p.sections[si].variants[sec.activeVariant][li].sylOffset = c === 0 ? 1 : c === 1 ? -1 : 0; return p; })}>
+                            {ln.text ? syl : '–'}
+                          </span>
+                        )}
+                      </div>
+
+                      {gridOpen && (
+                        <div style={{ marginLeft: 20, marginBottom: 8 }}>
+                          <div className="rs-flow-grid">
+                            {[0, 1, 2, 3].map((bi) => (
+                              <div key={bi} className={`rs-flow-cell ${bi === 1 || bi === 3 ? 'snare' : ''} ${activeBeatIdx === bi ? 'active-beat' : ''}`}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, fontWeight: 700, color: 'var(--text-muted)' }}>
+                                  <span>{bi + 1}{bi === 1 || bi === 3 ? ' · C' : ''}</span>
+                                  <span>{countSyllables(rowBeats[bi], state.ui.countAdlibs)}s</span>
+                                </div>
+                                <input className="rs-input rs-frosted" style={{ fontSize: 16, padding: '4px 6px' }} value={rowBeats[bi] || ''}
+                                  placeholder={`Temps ${bi + 1}`}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    updateProject(activeProject.id, (p) => {
+                                      const fg = p.sections[si].flowGrids || {};
+                                      const arr = fg[sec.activeVariant] ? [...fg[sec.activeVariant]] : [];
+                                      const cur = arr[li] ? [...arr[li]] : ['', '', '', ''];
+                                      cur[bi] = val; arr[li] = cur;
+                                      p.sections[si].flowGrids = { ...fg, [sec.activeVariant]: arr };
+                                      return p;
+                                    }, false);
+                                  }} />
+                              </div>
+                            ))}
+                          </div>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button type="button" className="rs-btn rs-btn-sm" onClick={() => {
+                              const split = splitLineInto4Beats(ln.text);
+                              updateProject(activeProject.id, (p) => {
+                                const fg = p.sections[si].flowGrids || {};
+                                const arr = fg[sec.activeVariant] ? [...fg[sec.activeVariant]] : [];
+                                arr[li] = split;
+                                p.sections[si].flowGrids = { ...fg, [sec.activeVariant]: arr };
+                                return p;
+                              }, true);
+                              showToast('Importé dans la grille');
+                            }}>Importer du texte</button>
+                            <button type="button" className="rs-btn rs-btn-sm rs-btn-primary" onClick={() => {
+                              const joined = rowBeats.map((x) => (x || '').trim()).filter(Boolean).join(' / ');
+                              updateProject(activeProject.id, (p) => { p.sections[si].variants[sec.activeVariant][li].text = joined; return p; }, true);
+                              showToast('Appliqué au texte');
+                            }}>Appliquer au texte</button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+
+          {!zenMode && reps && reps.top.length > 0 && (
+            <div className="rs-card" style={{ padding: 10, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>RÉPÉTITIONS :</span>
+              {reps.top.map(([w, n]) => <span key={w} className="rs-badge">{w} ×{n}</span>)}
+            </div>
+          )}
+
+          {!zenMode && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button type="button" className="rs-btn rs-btn-sm" onClick={() => addSec('Couplet', 4)}>+ Couplet 4</button>
+              <button type="button" className="rs-btn rs-btn-sm" onClick={() => addSec('Couplet', 8)}>+ Couplet 8</button>
+              <button type="button" className="rs-btn rs-btn-sm" onClick={() => addSec('Refrain', 4)}>+ Refrain 4</button>
+              <button type="button" className="rs-btn rs-btn-sm" onClick={() => addSec('Pont', 4)}>+ Pont</button>
+              <button type="button" className="rs-btn rs-btn-sm" onClick={() => addSec('Outro', 4)}>+ Outro</button>
+            </div>
+          )}
+        </div>
+
+        {!zenMode && showTools && (
+          <>
+            <div className="rs-backdrop" onClick={() => setShowTools(false)} style={{ display: typeof window !== 'undefined' && window.innerWidth <= 900 ? 'block' : 'none' }} />
+            <div className="rs-tools-panel">{toolsContent}</div>
+          </>
+        )}
+
+        {compareSec && (
+          <CompareABModal
+            section={compareSec}
+            countAdlibs={state.ui.countAdlibs}
+            onClose={() => setCompareSecId(null)}
+            onCopyAB={() => {
+              updateProject(activeProject.id, (p) => {
+                const s = p.sections.find((x) => x.id === compareSec.id);
+                if (s) s.variants.B = s.variants.A.map((l) => ({ ...l, id: uid('ln') }));
+                return p;
+              }, true);
+              showToast('A copié vers B');
+            }}
+            onApply={(action, target, idx, text) => {
+              updateProject(activeProject.id, (p) => {
+                const s = p.sections.find((x) => x.id === compareSec.id);
+                if (!s) return p;
+                if (action === 'addLine') s.variants[target].push({ id: uid('ln'), text: '', sylOffset: 0 });
+                else {
+                  while (s.variants[target].length <= idx) s.variants[target].push({ id: uid('ln'), text: '', sylOffset: 0 });
+                  s.variants[target][idx].text = text;
+                }
+                return p;
+              }, action !== 'edit');
+              if (action === 'replace') showToast(`Ligne transférée vers ${target}`);
+            }}
+          />
+        )}
+      </div>
+    );
+  };
+
+  /* Rendu Défis : Tirage libre, Exercices guidés & Recyclage d'idées */
+  const renderChallenges = () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <button type="button" className={`rs-chip ${chTab === 'free' ? 'active' : ''}`} onClick={() => setChTab('free')}>Freestyle</button>
+        <button type="button" className={`rs-chip ${chTab === 'guided' ? 'active' : ''}`} onClick={() => setChTab('guided')}>Exercices guidés</button>
+        <button type="button" className={`rs-chip ${chTab === 'recycle' ? 'active' : ''}`} onClick={() => { setChTab('recycle'); if (!recycled.length) pickRecycled(); }}>Recycler des idées</button>
+      </div>
+
+      {chTab === 'free' && (
+        <div className="rs-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
+            {RHYME_REGISTERS.map((r) => <button key={r} type="button" className={`rs-chip ${chReg === r ? 'active' : ''}`} onClick={() => setChReg(r)}>{r}</button>)}
+          </div>
+          <h3 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>{challenge.theme}</h3>
+          <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Règle : <strong>{challenge.rule}</strong></div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{challenge.words.map((w) => <span key={w} className="rs-chip active">{w}</span>)}</div>
+          <div style={{ fontSize: 30, fontWeight: 800, fontFamily: 'var(--font-mono)' }}>{fmtShort(chSec)}</div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="rs-btn rs-btn-primary" onClick={() => setChRun((v) => !v)}>{chRun ? 'Pause' : 'Démarrer'}</button>
+            <button type="button" className="rs-btn" onClick={rollChallenge}>Tirer un défi</button>
+            {[60, 120, 180, 300].map((s) => <button key={s} type="button" className="rs-btn rs-btn-sm" onClick={() => { setChRun(false); setChSec(s); }}>{s / 60}m</button>)}
+          </div>
+        </div>
+      )}
+
+      {chTab === 'guided' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {['Tous', 'Flow', 'Concision', 'Rimes', 'Images'].map((f) => (
+              <button key={f} type="button" className={`rs-chip ${exFocus === f ? 'active' : ''}`} onClick={() => setExFocus(f)}>{f}</button>
+            ))}
+          </div>
+          {GUIDED_EXERCISES.filter((ex) => exFocus === 'Tous' || ex.focus === exFocus).map((ex) => (
+            <div key={ex.id} className="rs-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 15 }}>{ex.title}</strong>
+                <span className="rs-badge">{ex.focus} · {ex.dur / 60}m</span>
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.45 }}>{ex.desc}</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button type="button" className="rs-btn rs-btn-primary rs-btn-sm" onClick={() => { setChSec(ex.dur); setChRun(true); setChTab('free'); showToast('Chrono lancé'); }}>Lancer {ex.dur / 60}m</button>
+                <button type="button" className="rs-btn rs-btn-sm" onClick={() => { setState((st) => ({ ...st, ideas: [{ id: uid('id'), text: `${ex.title} — ${ex.desc}`, tag: 'Concept', pinned: false, createdAt: Date.now() }, ...st.ideas] })); showToast('Ajouté aux Idées'); }}>→ Idées</button>
+                <button type="button" className="rs-btn rs-btn-sm" onClick={() => createProject(null, ex.title, [ex.desc, '', '', ''])}>Nouveau brouillon</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {chTab === 'recycle' && (
+        <div className="rs-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+              <input type="checkbox" checked={excludePinned} onChange={(e) => setExcludePinned(e.target.checked)} /> Exclure les épinglées
+            </label>
+            <button type="button" className="rs-btn rs-btn-sm" onClick={pickRecycled}>Re-piocher</button>
+          </div>
+          {recycled.length ? recycled.map((it) => (
+            <div key={it.id} style={{ padding: 8, borderRadius: 8, background: 'var(--panel-2)', fontSize: 13 }}>{it.text}</div>
+          )) : <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Ajoute au moins 1 idée non épinglée dans Idées en vrac.</div>}
+          {recycled.length > 0 && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="rs-btn rs-btn-primary rs-btn-sm" onClick={() => createProject(null, 'Recyclage', recycled.map((x) => x.text))}>Ouvrir dans un nouveau son</button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="rs-root" data-theme={state.ui.theme} data-variant={state.ui.theme === 'carnet' ? state.ui.carnetVariant : state.ui.theme === 'xp' ? state.ui.xpVariant : undefined}>
+      <style>{GLOBAL_CSS}</style>
+      {state.ui.theme === 'aero' && (
+        <div className="rs-aero-bg" aria-hidden="true">
+          <div className="rs-aero-orb" style={{ width: 260, height: 260, top: -50, left: -40 }} />
+          <div className="rs-aero-orb" style={{ width: 180, height: 180, top: '24%', right: -30 }} />
+          <div className="rs-aero-orb" style={{ width: 220, height: 220, bottom: -40, right: '16%' }} />
+        </div>
+      )}
+      {state.ui.theme === 'y2k' && state.ui.y2kScanlines && <div className="rs-scanlines" aria-hidden="true" />}
+
+      <div className="rs-layer">
+        {renderHeader()}
+        <main className={`rs-main ${view === 'studio' && zenMode ? 'zen' : ''}`}>
+          {view === 'hub' && renderHub()}
+          {view === 'projects' && renderProjects()}
+          {view === 'studio' && renderStudio()}
+          {view === 'ideas' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <IdeaForm onAdd={(text, tag) => setState((st) => ({ ...st, ideas: [{ id: uid('id'), text, tag, pinned: false, createdAt: Date.now() }, ...st.ideas] }))} />
+              {state.ideas.map((i) => (
+                <div key={i.id} className="rs-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div><div style={{ fontSize: 14 }}>{i.text}</div>{i.tag && <span className="rs-badge" style={{ marginTop: 4 }}>{i.tag}</span>}</div>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button type="button" className="rs-btn rs-btn-sm" onClick={() => setState((st) => ({ ...st, ideas: st.ideas.map((x) => x.id === i.id ? { ...x, pinned: !x.pinned } : x) }))}>{i.pinned ? '★' : '☆'}</button>
+                    <button type="button" className="rs-btn rs-btn-sm rs-btn-danger" onClick={() => setConfirmState({
+                      title: 'Supprimer cette idée ?', message: i.text, confirmLabel: 'Supprimer', danger: true,
+                      onConfirm: () => { setState((st) => ({ ...st, ideas: st.ideas.filter((x) => x.id !== i.id) })); setConfirmState(null); showToast('Idée supprimée'); }
+                    })}><Ico n="trash" s={13} /></button>
+                  </div>
+                </div>
+              ))}
+              <div className="rs-card">
+                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Rimes rapides</div>
+                <RhymesModule customRhymes={state.customRhymes} onAdd={(r) => setState((st) => ({ ...st, customRhymes: [r, ...st.customRhymes] }))} onDel={(id) => setState((st) => ({ ...st, customRhymes: st.customRhymes.filter((x) => x.id !== id) }))} />
+              </div>
+            </div>
+          )}
+          {view === 'rhymes' && (
+            <div className="rs-card">
+              <RhymesModule customRhymes={state.customRhymes} onAdd={(r) => setState((st) => ({ ...st, customRhymes: [r, ...st.customRhymes] }))} onDel={(id) => setState((st) => ({ ...st, customRhymes: st.customRhymes.filter((x) => x.id !== id) }))} />
+            </div>
+          )}
+          {view === 'challenges' && renderChallenges()}
+        </main>
+      </div>
+
+      {view !== 'studio' && isPlaying && activeProject && (
+        <div className="rs-mini-player">
+          <span className={`rs-dot ${beatPulse ? 'on' : ''}`} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeProject.title}</div>
+            <div style={{ fontSize: 11, opacity: 0.75 }}>{activeProject.bpm} BPM</div>
+          </div>
+          <button type="button" className="rs-btn rs-btn-sm" onClick={() => setView('studio')}>Studio</button>
+          <button type="button" className="rs-btn rs-btn-sm" onClick={() => setIsPlaying(false)}>×</button>
+        </div>
+      )}
+
+      {showMore && activeProject && (
+        <>
+          <div style={{ position: 'fixed', inset: 0, zIndex: 59 }} onClick={() => setShowMore(false)} />
+          <div className="rs-popover">
+            <button type="button" className="rs-pop-item" onClick={() => { setShowMore(false); setZenMode((v) => !v); }}>{zenMode ? 'Quitter le Mode Zen' : 'Mode Zen'}</button>
+            <button type="button" className="rs-pop-item" onClick={() => { setShowMore(false); setShowScene(true); }}>Mode Scène plein écran</button>
+            <button type="button" className="rs-pop-item" onClick={() => { setShowMore(false); setShowCarnet(true); }}>Carnet du son</button>
+            <button type="button" className="rs-pop-item" onClick={() => { setShowMore(false); setShowBalance(true); }}>Équilibre du morceau</button>
+            <button type="button" className="rs-pop-item" onClick={() => { setShowMore(false); setFolderFilter('all'); setView('projects'); }}>Bibliothèque</button>
+            <button type="button" className="rs-pop-item" onClick={() => { copyText(activeProject.sections.map((s) => `[${s.type}]\n${(s.variants[s.activeVariant] || []).map((l) => l.text).join('\n')}`).join('\n\n')); setShowMore(false); showToast('Paroles copiées'); }}>Copier les paroles</button>
+            <button type="button" className="rs-pop-item" onClick={() => { setShowMore(false); exportProjectTxt(activeProject); }}>Exporter en .txt</button>
+            <button type="button" className="rs-pop-item" onClick={() => { setShowMore(false); setPrintMode(true); }}>Fiche studio (N/B)</button>
+            <button type="button" className="rs-pop-item" onClick={() => { setShowMore(false); setShowAppearance(true); }}>Apparence & .json</button>
+            <button type="button" className="rs-pop-item" style={{ color: 'var(--danger)' }} onClick={() => { setShowMore(false); requestDeleteProject(activeProject); }}>Supprimer ce son</button>
+          </div>
+        </>
+      )}
+
+      {showCarnet && activeProject && (
+        <CarnetModal
+          project={activeProject}
+          onUpdate={(fn) => updateProject(activeProject.id, fn, false)}
+          onSaveSnapshot={saveSnapshot}
+          onRestoreSnapshot={restoreSnapshot}
+          onDeleteSnapshot={deleteSnapshot}
+          onClose={() => setShowCarnet(false)}
+        />
+      )}
+      {showAppearance && <AppearanceMenu ui={state.ui} onChange={updateUI} onClose={() => setShowAppearance(false)} onExport={handleExportJSON} onImport={handleImportJSON} />}
+      {folderModal && <FolderModal initial={folderModal.mode === 'edit' ? folderModal.folder : null} onSave={saveFolder} onClose={() => setFolderModal(null)} />}
+      {confirmState && <ConfirmModal {...confirmState} onCancel={() => setConfirmState(null)} />}
+
+      {importPreview && (
+        <div className="rs-modal-wrap" onClick={() => setImportPreview(null)}>
+          <div className="rs-modal" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 8px' }}>Importer la sauvegarde</h3>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>{importPreview.projects.length} son(s) · {importPreview.folders.length} dossier(s) · {importPreview.ideas.length} idée(s)</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="rs-btn rs-btn-primary" onClick={applyMerge}>Fusionner</button>
+              <button type="button" className="rs-btn rs-btn-danger" onClick={() => setConfirmState({
+                title: 'Remplacer toutes les données ?', message: 'Votre contenu actuel sera remplacé par la sauvegarde importée.', confirmLabel: 'Remplacer', danger: true,
+                onConfirm: () => { setState(importPreview); setImportPreview(null); setShowAppearance(false); setConfirmState(null); showToast('Données remplacées'); }
+              })}>Remplacer tout</button>
+              <button type="button" className="rs-btn" onClick={() => setImportPreview(null)}>Annuler</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showBalance && activeProject && (
+        <div className="rs-modal-wrap" onClick={() => setShowBalance(false)}>
+          <div className="rs-modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h3 style={{ margin: 0 }}>Équilibre du morceau</h3>
+              <button type="button" className="rs-btn rs-btn-sm" onClick={() => setShowBalance(false)}>Fermer</button>
+            </div>
+            <div style={{ fontSize: 13, marginBottom: 10 }}>Durée estimée : <strong>≈ {fmtDur(estProjectSec(activeProject))}</strong></div>
+            {activeProject.sections.map((s) => {
+              const sec = estSec(s, activeProject.bpm);
+              const pct = Math.min(100, Math.round((sec / Math.max(1, estProjectSec(activeProject))) * 100));
+              return (
+                <div key={s.id} style={{ marginBottom: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}><span>{s.type}</span><span>≈ {fmtShort(sec)} ({pct}%)</span></div>
+                  <div style={{ height: 8, background: 'var(--panel-2)', borderRadius: 99, overflow: 'hidden', marginTop: 3 }}><div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent)' }} /></div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {showScene && activeProject && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: '#0A0B0E', color: '#FFF', padding: 20, overflowY: 'auto' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" className="rs-btn rs-btn-sm" onClick={() => setSceneSize((s) => Math.max(16, s - 2))}>A-</button>
+              <button type="button" className="rs-btn rs-btn-sm" onClick={() => setSceneSize((s) => Math.min(38, s + 2))}>A+</button>
+              <button type="button" className={`rs-btn rs-btn-sm ${isPlaying ? 'rs-btn-active' : ''}`} onClick={() => setIsPlaying((v) => !v)}>{isPlaying ? 'Pause' : 'Play'}</button>
+            </div>
+            <button type="button" className="rs-btn rs-btn-sm" onClick={() => setShowScene(false)}>Quitter</button>
+          </div>
+          {activeProject.sections.map((s) => (
+            <div key={s.id} style={{ marginBottom: 20 }}>
+              <div style={{ fontSize: 12, color: '#38BDF8', letterSpacing: 1.5, marginBottom: 6 }}>{s.type.toUpperCase()}</div>
+              {(s.variants[s.activeVariant] || []).map((l) => <div key={l.id} style={{ fontSize: sceneSize, lineHeight: 1.5 }}>{l.text || ' '}</div>)}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {printMode && activeProject && (
+        <div className="rs-modal-wrap" onClick={() => setPrintMode(false)}>
+          <div className="rs-modal rs-print" style={{ background: '#FFF', color: '#000', maxWidth: 660 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div><h2 style={{ margin: 0 }}>{activeProject.title}</h2><div style={{ fontSize: 12, color: '#444' }}>{activeProject.bpm} BPM · ≈ {fmtDur(estProjectSec(activeProject))}</div></div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button type="button" onClick={() => { try { window.print(); } catch {} }} style={{ padding: '6px 10px', border: '1px solid #000', background: '#fff', cursor: 'pointer' }}>Imprimer</button>
+                <button type="button" onClick={() => setPrintMode(false)} style={{ padding: '6px 10px', border: '1px solid #000', background: '#000', color: '#fff', cursor: 'pointer' }}>Fermer</button>
+              </div>
+            </div>
+            {activeProject.intent?.showInSheet !== false && activeProject.intent?.coreIdea && (
+              <div style={{ border: '1px solid #000', padding: 8, marginBottom: 12, fontSize: 12 }}>
+                <strong>Intention :</strong> {activeProject.intent.coreIdea} {activeProject.intent.energy ? `(${activeProject.intent.energy})` : ''}
+              </div>
+            )}
+            {activeProject.sections.map((s) => (
+              <div key={s.id} style={{ marginBottom: 14 }}>
+                <div style={{ fontWeight: 700, borderBottom: '1px solid #000', fontSize: 12, marginBottom: 4 }}>{s.type.toUpperCase()}</div>
+                {(s.variants[s.activeVariant] || []).map((l) => <div key={l.id} style={{ fontFamily: 'monospace', fontSize: 13, lineHeight: 1.6 }}>{l.text}</div>)}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {toast && <div className="rs-toast" role="status">{toast}</div>}
+    </div>
+  );
+}
